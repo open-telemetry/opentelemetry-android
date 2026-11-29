@@ -25,11 +25,16 @@ public abstract interface class io/opentelemetry/android/instrumentation/common/
 	public abstract fun extract (Lio/opentelemetry/context/Context;Ljava/lang/Object;)Lio/opentelemetry/api/common/Attributes;
 }
 
-public final class io/opentelemetry/android/instrumentation/common/InstrumentationActivityCallback : io/opentelemetry/android/internal/services/visiblescreen/activities/DefaultingActivityLifecycleCallbacks {
+public final class io/opentelemetry/android/instrumentation/common/InstrumentationActivityCallback : android/app/Application$ActivityLifecycleCallbacks {
 	public fun <init> (Lio/opentelemetry/android/instrumentation/common/ToggleableTracker;)V
 	public final fun isActive ()Z
+	public fun onActivityCreated (Landroid/app/Activity;Landroid/os/Bundle;)V
+	public fun onActivityDestroyed (Landroid/app/Activity;)V
 	public fun onActivityPaused (Landroid/app/Activity;)V
 	public fun onActivityResumed (Landroid/app/Activity;)V
+	public fun onActivitySaveInstanceState (Landroid/app/Activity;Landroid/os/Bundle;)V
+	public fun onActivityStarted (Landroid/app/Activity;)V
+	public fun onActivityStopped (Landroid/app/Activity;)V
 	public final fun setActive (Z)V
 }
 
@@ -48,14 +53,13 @@ public abstract interface class io/opentelemetry/android/instrumentation/common/
 
 public final class io/opentelemetry/android/instrumentation/common/WindowCallbackWrapper : android/view/Window$Callback {
 	public static final field Companion Lio/opentelemetry/android/instrumentation/common/WindowCallbackWrapper$Companion;
-	public fun <init> (Landroid/view/Window$Callback;)V
+	public synthetic fun <init> (Landroid/view/Window$Callback;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun dispatchGenericMotionEvent (Landroid/view/MotionEvent;)Z
 	public fun dispatchKeyEvent (Landroid/view/KeyEvent;)Z
 	public fun dispatchKeyShortcutEvent (Landroid/view/KeyEvent;)Z
 	public fun dispatchPopulateAccessibilityEvent (Landroid/view/accessibility/AccessibilityEvent;)Z
 	public fun dispatchTouchEvent (Landroid/view/MotionEvent;)Z
 	public fun dispatchTrackballEvent (Landroid/view/MotionEvent;)Z
-	public final fun keys ()Ljava/util/List;
 	public fun onActionModeFinished (Landroid/view/ActionMode;)V
 	public fun onActionModeStarted (Landroid/view/ActionMode;)V
 	public fun onAttachedToWindow ()V

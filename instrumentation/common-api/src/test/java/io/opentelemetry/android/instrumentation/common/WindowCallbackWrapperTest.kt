@@ -240,12 +240,29 @@ class WindowCallbackWrapperTest {
         assertNotNull(currentCallback)
         assertFalse(currentCallback is WindowCallbackWrapper)
 
-        list = traverseWrapper(currentCallback)
+        list = traverseWrapper(currentCallback!!)
+        assertThat(list.size, equalTo(3))
         assertThat(list.count { it is ThirdPartyWindowCallbackWrapper }, equalTo(1))
+
+        activityScenario.moveToState(Lifecycle.State.RESUMED)
+
+        activityScenario.onActivity {
+            currentCallback = it.window.callback
+        }
+
+        assertNotNull(currentCallback)
+        assertFalse(currentCallback is WindowCallbackWrapper)
+
+        list = traverseWrapper(currentCallback!!)
+        assertThat(list.size, equalTo(4))
+        // The third party may also have this flaw, but that's on them
+        assertThat(list.count { it is ThirdPartyWindowCallbackWrapper }, equalTo(2))
+        assertThat(list.count { it is WindowCallbackWrapper }, equalTo(1))
+
         val wrapper = list.first { it is WindowCallbackWrapper } as WindowCallbackWrapper
         assertThat(
-            wrapper.keys().size,
-            equalTo(0),
+            wrapper.keys(),
+            CoreMatchers.hasItems("tracker-a", "tracker-b"),
         )
     }
 

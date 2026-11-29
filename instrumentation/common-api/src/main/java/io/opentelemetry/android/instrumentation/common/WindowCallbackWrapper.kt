@@ -15,13 +15,20 @@ import android.view.SearchEvent
 import android.view.Window
 import android.view.Window.Callback
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import io.opentelemetry.android.common.RumConstants
 import java.util.WeakHashMap
 
-class WindowCallbackWrapper(
+class WindowCallbackWrapper private constructor(
     private val callback: Callback,
 ) : Callback by callback {
     private val callbackMap = LinkedHashMap<String, TouchEventConsumer>()
+
+    /**
+     * If this callback is not the outermost wrapper for the window,
+     * then it needs to know whether it was already wrapping thw window or not
+     */
+    private var isInHierarchyForWindow = false
 
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
         val consumers = callbackMap.values.toList()
@@ -59,7 +66,8 @@ class WindowCallbackWrapper(
 
     fun unwrap(): Callback = callback
 
-    fun keys(): List<String> = callbackMap.keys.toList()
+    @VisibleForTesting
+    internal fun keys(): List<String> = callbackMap.keys.toList()
 
     companion object {
         private val windowMap = WeakHashMap<Window, WindowCallbackWrapper>()
@@ -73,6 +81,12 @@ class WindowCallbackWrapper(
             if (windowMap[window] == null) {
                 windowMap[window] = WindowCallbackWrapper(window.callback)
                 window.callback = windowMap[window]!!
+                windowMap[window]!!.isInHierarchyForWindow = true
+            } else {
+                if (!windowMap[window]!!.isInHierarchyForWindow) {
+                    window.callback = windowMap[window]!!
+                    windowMap[window]!!.isInHierarchyForWindow = true
+                }
             }
             val wrapper = windowMap[window]!!
             val callbackMap = wrapper.callbackMap
@@ -89,11 +103,9 @@ class WindowCallbackWrapper(
         ) {
             val wrapper = windowMap[window] ?: return
             wrapper.callbackMap.remove(key)
-            if (wrapper.callbackMap.isEmpty()) {
-                windowMap.remove(window)
-                if (window.callback is WindowCallbackWrapper) {
-                    window.callback = wrapper.unwrap()
-                }
+            if (wrapper.callbackMap.isEmpty() && window.callback is WindowCallbackWrapper) {
+                window.callback = wrapper.unwrap()
+                wrapper.isInHierarchyForWindow = false
             }
         }
     }
