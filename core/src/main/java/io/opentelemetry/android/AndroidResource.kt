@@ -74,7 +74,8 @@ object AndroidResource {
             val stringId =
                 ctx.applicationInfo.labelRes
             if (stringId == 0) {
-                ctx.applicationInfo.nonLocalizedLabel.toString()
+                val label = ctx.applicationInfo.nonLocalizedLabel
+                if (label.isNullOrBlank()) DEFAULT_APP_NAME else label.toString()
             } else {
                 ctx.getString(stringId)
             }
