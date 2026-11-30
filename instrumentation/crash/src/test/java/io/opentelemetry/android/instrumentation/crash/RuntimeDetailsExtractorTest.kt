@@ -74,4 +74,52 @@ internal class RuntimeDetailsExtractorTest {
 
         verify(exactly = 1) { context.unregisterReceiver(details) }
     }
+
+    @Test
+    fun shouldOmitBatteryPercentWhenExtrasMissingOrInvalid() {
+        val context = mockk<Context>(relaxed = true)
+        val details = RuntimeDetailsExtractor(File("/tmp"))
+        val crashDetails = CrashDetails(Thread.currentThread(), NullPointerException())
+
+        val validIntent =
+            mockk<Intent> {
+                every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns 50
+                every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns 100
+            }
+        details.onReceive(context, validIntent)
+        val validAttrs =
+            details.extract(
+                io.opentelemetry.context.Context
+                    .root(),
+                crashDetails,
+            )
+        OpenTelemetryAssertions
+            .assertThat(validAttrs)
+            .containsEntry(RuntimeDetailsExtractor.BATTERY_PERCENT_KEY, 50.0)
+
+        val invalidCases =
+            listOf(
+                -1 to -1,
+                -1 to 100,
+                50 to 0,
+                50 to -10,
+            )
+        for ((level, scale) in invalidCases) {
+            val invalidIntent =
+                mockk<Intent> {
+                    every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns level
+                    every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns scale
+                }
+            details.onReceive(context, invalidIntent)
+            val attrs =
+                details.extract(
+                    io.opentelemetry.context.Context
+                        .root(),
+                    crashDetails,
+                )
+            OpenTelemetryAssertions
+                .assertThat(attrs)
+                .doesNotContainKey(RuntimeDetailsExtractor.BATTERY_PERCENT_KEY)
+        }
+    }
 }

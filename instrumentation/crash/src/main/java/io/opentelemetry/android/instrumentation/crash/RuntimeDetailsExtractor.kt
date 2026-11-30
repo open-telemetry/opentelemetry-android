@@ -31,7 +31,12 @@ internal class RuntimeDetailsExtractor(
     ) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        this.currentBatteryPercent = level * 100.0 / scale.toFloat()
+        this.currentBatteryPercent =
+            if (level < 0 || scale <= 0) {
+                null
+            } else {
+                level * 100.0 / scale.toFloat()
+            }
     }
 
     override fun extract(
