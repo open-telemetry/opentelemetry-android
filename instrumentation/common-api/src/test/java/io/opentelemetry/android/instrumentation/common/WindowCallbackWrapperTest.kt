@@ -5,6 +5,7 @@
 
 package io.opentelemetry.android.instrumentation.common
 
+import android.app.Activity
 import android.app.Application
 import android.os.Build.VERSION_CODES
 import android.view.KeyboardShortcutGroup
@@ -16,8 +17,14 @@ import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import io.opentelemetry.android.test.common.TestActivity
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
+import org.assertj.core.api.Assertions
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hamcrest.CoreMatchers
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert
@@ -298,6 +305,64 @@ class WindowCallbackWrapperTest {
             wrapper.keys(),
             CoreMatchers.hasItems("tracker-a", "tracker-b"),
         )
+    }
+
+    @Test
+    fun generatorThrows_touchStillDispatched() {
+        val event = mockk<MotionEvent>()
+        val callback = mockk<Callback>()
+        val window = mockk<Window>()
+        val application = mockk<Application>()
+        val activity = mockk<Activity>()
+
+        every { callback.dispatchTouchEvent(event) } returns true
+        every { window.callback } returns callback
+        every { window.callback = any() } returns Unit
+        every { activity.window } returns window
+        every { application.registerActivityLifecycleCallbacks(any()) } returns Unit
+        val consumer =
+            object : TouchEventConsumer {
+                override fun consumeEvent(motionEvent: MotionEvent?) = throw IllegalArgumentException("boom")
+            }
+        WindowCallbackWrapper.registerConsumer(window, "crash-key", consumer)
+
+        val wrapperCapturingSlot = slot<WindowCallbackWrapper>()
+        verify {
+            window.callback = capture(wrapperCapturingSlot)
+        }
+        Assertions.assertThat(wrapperCapturingSlot.captured.dispatchTouchEvent(event)).isTrue()
+        verify(exactly = 1) { callback.dispatchTouchEvent(event) }
+    }
+
+    @Test
+    fun appCallbackExceptionIsNotSwallowed() {
+        val event = mockk<MotionEvent>()
+        val callback = mockk<Callback>()
+        val window = mockk<Window>()
+        val application = mockk<Application>()
+        val activity = mockk<Activity>()
+
+        every { callback.dispatchTouchEvent(event) } returns true
+        every { window.callback } returns callback
+        every { window.callback = any() } returns Unit
+        every { activity.window } returns window
+        every { application.registerActivityLifecycleCallbacks(any()) } returns Unit
+        every { callback.dispatchTouchEvent(event) } throws IllegalStateException("app bug")
+
+        val wrapperCapturingSlot = slot<WindowCallbackWrapper>()
+        val consumer =
+            object : TouchEventConsumer {
+                override fun consumeEvent(motionEvent: MotionEvent?) {
+                }
+            }
+        WindowCallbackWrapper.registerConsumer(window, "bug-key", consumer)
+        verify {
+            window.callback = capture(wrapperCapturingSlot)
+        }
+
+        assertThatThrownBy { wrapperCapturingSlot.captured.dispatchTouchEvent(event) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("app bug")
     }
 
     fun traverseWrapper(
