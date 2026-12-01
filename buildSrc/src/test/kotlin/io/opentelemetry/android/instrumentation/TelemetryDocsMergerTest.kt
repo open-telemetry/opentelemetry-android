@@ -19,7 +19,7 @@ class TelemetryDocsMergerTest {
 
     @Test
     fun `renders deterministic schema with merged attributes and filtered scopes`() {
-        val groups = listOf(group("event", "a", listOf("a")), group("log", "b"))
+        val groups = listOf(group("event", "a", listOf("a")), group("event", "b"))
         val first = listOf(signal("event", "a", listOf("z")), signal("log", "b"), signal("event", "ignored", scope = "other"))
         val second = listOf(signal("event", "a", listOf("a")), signal("event", "a", scope = "second"))
         val output = merge(groups, first, second)
@@ -35,10 +35,10 @@ class TelemetryDocsMergerTest {
     }
 
     @Test
-    fun `matches events and logs by exact type and name with uniform fallback`() {
+    fun `matches events exactly and leaves logs unidentified with realistic registry types`() {
         val output =
             merge(
-                listOf(group("event", "a"), group("log", "b")),
+                listOf(group("event", "a"), group("event", "b")),
                 listOf(
                     signal("event", "a"),
                     signal("log", "b"),
@@ -47,7 +47,8 @@ class TelemetryDocsMergerTest {
                     signal("event", "ab"),
                 ),
             )
-        assertThat(output).contains("registry_id: \"event.a\"", "registry_id: \"log.b\"")
+        assertThat(output).contains("registry_id: \"event.a\"", "registry_id: \"event.b\"")
+        assertThat(output).containsSubsequence("type: log", "registry_id: \"unidentified\"", "registry_id: \"unidentified\"")
         assertThat(Regex("registry_id: \"unidentified\"").findAll(output).count()).isEqualTo(3)
         assertThat(output).doesNotContain("registry_id: null", "span_kind:")
     }
@@ -96,10 +97,14 @@ class TelemetryDocsMergerTest {
         val output =
             merge(
                 listOf(
-                    group("event", "local", listOf("local", "upstream"), localAttributes = setOf("local")),
-                    group("attribute_group", "shared", listOf("shared"), localAttributes = setOf("shared")),
+                    group("event", "local", listOf("local", "upstream"), local = true, localAttributes = setOf("local")),
+                    group("attribute_group", "android", listOf("activity.name"), local = true),
+                    group("attribute_group", "upstream", listOf("server.address")),
                 ),
-                listOf(signal("event", "local", listOf("local", "upstream", "unknown")), signal("log", "custom", listOf("shared"))),
+                listOf(
+                    signal("event", "local", listOf("local", "upstream", "unknown")),
+                    signal("log", "custom", listOf("activity.name", "server.address")),
+                ),
             )
         assertThat(output).containsSubsequence(
             "name: \"local\"",
@@ -108,8 +113,10 @@ class TelemetryDocsMergerTest {
             "registry: none",
             "name: \"upstream\"",
             "registry: upstream",
-            "name: \"shared\"",
+            "name: \"activity.name\"",
             "registry: local",
+            "name: \"server.address\"",
+            "registry: upstream",
         )
     }
 
@@ -216,10 +223,10 @@ class TelemetryDocsMergerTest {
                     mapOf("name" to it, "requirement_level" to level)
                 },
             "lineage" to
-                mapOf(
-                    "provenance" to mapOf("schema_url" to "https://opentelemetry.io/schemas/$schema"),
-                    "attributes" to lineage,
-                ),
+                buildMap {
+                    put("provenance", mapOf("schema_url" to "https://opentelemetry.io/schemas/$schema"))
+                    if (type != "attribute_group") put("attributes", lineage)
+                },
         )
     }
 }

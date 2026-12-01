@@ -141,21 +141,24 @@ internal object TelemetryDocsMerger {
             val lineage = group["lineage"] as? Map<*, *>
             val provenance = lineage?.get("provenance") as? Map<*, *>
             val attributeLineage = lineage?.get("attributes") as? Map<*, *>
+            val local =
+                (provenance?.get("schema_url") as? String)
+                    ?.startsWith("https://opentelemetry.io/schemas/opentelemetry-android/") == true
             Group(
                 group.requiredString("id", file),
                 group.requiredString("type", file),
                 group["name"] as? String,
                 group["span_kind"] as? String,
-                (provenance?.get("schema_url") as? String)
-                    ?.startsWith("https://opentelemetry.io/schemas/opentelemetry-android/") == true,
+                local,
                 (group["attributes"] as? List<*>).orEmpty().map { item ->
                     val attribute = item as Map<*, *>
                     val name = attribute.requiredString("name", file)
                     val source = attributeLineage?.get(name) as? Map<*, *>
+                    val localAttribute = (source?.get("source_group") as? String)?.startsWith("registry.android") ?: local
                     RegistryAttribute(
                         name,
                         attribute["requirement_level"] == "required",
-                        if ((source?.get("source_group") as? String)?.startsWith("registry.android") == true) {
+                        if (localAttribute) {
                             "local"
                         } else {
                             "upstream"
