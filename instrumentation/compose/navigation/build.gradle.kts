@@ -50,11 +50,15 @@ dependencies {
         exclude(group = "androidx.savedstate")
     }
     compileOnly(libs.androidx.navigation.compose)
+    // Navigation brings older AndroidX lint checks that use APIs removed in AGP 9.5.
+    compileOnly(libs.compose.animation)
+    compileOnly(libs.androidx.lifecycle.runtime)
     implementation(libs.opentelemetry.instrumentation.apiSemconv)
 
     testImplementation(project(":test-common"))
 
     testImplementation(libs.compose)
+    testImplementation(libs.compose.animation)
     testImplementation(libs.androidx.navigation.compose)
     testImplementation(libs.compose.ui.test.junit4)
     // Provides the ComponentActivity that createComposeRule launches; merged into the manifest the
