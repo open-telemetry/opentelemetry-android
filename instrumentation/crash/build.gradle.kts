@@ -26,5 +26,6 @@ dependencies {
     implementation(libs.opentelemetry.semconv.kotlin)
     implementation(libs.opentelemetry.instrumentation.api)
     testImplementation(libs.awaitility)
+    testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.robolectric)
 }

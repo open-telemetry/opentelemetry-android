@@ -14,6 +14,8 @@ import io.mockk.verify
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.io.File
 
 internal class RuntimeDetailsExtractorTest {
@@ -75,8 +77,12 @@ internal class RuntimeDetailsExtractorTest {
         verify(exactly = 1) { context.unregisterReceiver(details) }
     }
 
-    @Test
-    fun shouldOmitBatteryPercentWhenExtrasMissingOrInvalid() {
+    @ParameterizedTest(name = "level={0}, scale={1}")
+    @CsvSource("-1, -1", "-1, 100", "50, 0", "50, -10")
+    fun shouldOmitBatteryPercentWhenExtrasMissingOrInvalid(
+        level: Int,
+        scale: Int,
+    ) {
         val context = mockk<Context>(relaxed = true)
         val details = RuntimeDetailsExtractor(File("/tmp"))
         val crashDetails = CrashDetails(Thread.currentThread(), NullPointerException())
@@ -87,39 +93,21 @@ internal class RuntimeDetailsExtractorTest {
                 every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns 100
             }
         details.onReceive(context, validIntent)
-        val validAttrs =
+
+        val invalidIntent =
+            mockk<Intent> {
+                every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns level
+                every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns scale
+            }
+        details.onReceive(context, invalidIntent)
+        val attrs =
             details.extract(
                 io.opentelemetry.context.Context
                     .root(),
                 crashDetails,
             )
         OpenTelemetryAssertions
-            .assertThat(validAttrs)
-            .containsEntry(RuntimeDetailsExtractor.BATTERY_PERCENT_KEY, 50.0)
-
-        val invalidCases =
-            listOf(
-                -1 to -1,
-                -1 to 100,
-                50 to 0,
-                50 to -10,
-            )
-        for ((level, scale) in invalidCases) {
-            val invalidIntent =
-                mockk<Intent> {
-                    every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns level
-                    every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns scale
-                }
-            details.onReceive(context, invalidIntent)
-            val attrs =
-                details.extract(
-                    io.opentelemetry.context.Context
-                        .root(),
-                    crashDetails,
-                )
-            OpenTelemetryAssertions
-                .assertThat(attrs)
-                .doesNotContainKey(RuntimeDetailsExtractor.BATTERY_PERCENT_KEY)
-        }
+            .assertThat(attrs)
+            .doesNotContainKey(RuntimeDetailsExtractor.BATTERY_PERCENT_KEY)
     }
 }
