@@ -26,14 +26,9 @@ internal object TelemetryObservationWriter {
                 signal("span", it.name, it.instrumentationScopeInfo.name, it.attributes, it.kind.name.lowercase(Locale.ROOT))
             } +
                 logs.map {
+                    val type = if (it.eventName == null) "log" else "event"
                     signal(
-                        if (it.eventName ==
-                            null
-                        ) {
-                            "log"
-                        } else {
-                            "event"
-                        },
+                        type,
                         it.eventName.orEmpty(),
                         it.instrumentationScopeInfo.name,
                         it.attributes,
