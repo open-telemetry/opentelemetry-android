@@ -11,6 +11,9 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import io.opentelemetry.api.common.AttributesBuilder
+import io.opentelemetry.context.Context
+import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor
 import io.opentelemetry.instrumentation.library.httpurlconnection.internal.HttpUrlConnectionSingletons
 import io.opentelemetry.instrumentation.library.httpurlconnection.internal.HttpUrlHttpAttributesGetter
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
@@ -26,6 +29,10 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLConnection
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 internal class HttpUrlReplacementsTest {
     companion object {
@@ -138,5 +145,74 @@ internal class HttpUrlReplacementsTest {
         httpResultStream?.close()
         assertThat(otelTesting.spans).hasSize(1)
         assertThat(otelTesting.spans[0].name).isEqualTo("GET")
+    }
+
+    @Test
+    fun `concurrent disconnect and harvester end span only once`() {
+        val onEndCalls = AtomicInteger(0)
+        val firstEndEntered = CountDownLatch(1)
+        val allowFirstEndToFinish = CountDownLatch(1)
+
+        val instrumentation =
+            HttpUrlInstrumentation().apply {
+                addAttributesExtractor(
+                    object : AttributesExtractor<URLConnection, Int?> {
+                        override fun onStart(
+                            attributes: AttributesBuilder,
+                            parentContext: Context,
+                            connection: URLConnection,
+                        ) {
+                        }
+
+                        override fun onEnd(
+                            attributes: AttributesBuilder,
+                            context: Context,
+                            connection: URLConnection,
+                            responseCode: Int?,
+                            error: Throwable?,
+                        ) {
+                            if (onEndCalls.incrementAndGet() == 1) {
+                                firstEndEntered.countDown()
+                                allowFirstEndToFinish.await(5, TimeUnit.SECONDS)
+                            }
+                        }
+                    },
+                )
+            }
+        HttpUrlConnectionSingletons.configure(instrumentation, otelTesting.openTelemetry)
+
+        val httpConnection = mockk<HttpURLConnection>(relaxed = true)
+        every { httpConnection.url } returns URL("http://localhost/race")
+        every { httpConnection.requestMethod } returns "GET"
+        every { httpConnection.responseCode } returns 200
+
+        // Marks connection harvestable with lastSeenTime = 1000L.
+        HttpUrlReplacements.replacementForResponseCode(httpConnection)
+        every { SystemClock.uptimeMillis() } returns 5000L
+
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val disconnectFuture =
+                executor.submit {
+                    HttpUrlReplacements.replacementForDisconnect(httpConnection)
+                }
+
+            assertThat(firstEndEntered.await(5, TimeUnit.SECONDS)).isTrue()
+
+            val harvesterFuture =
+                executor.submit {
+                    HttpUrlReplacements.reportIdleConnectionsOlderThan(0)
+                }
+            harvesterFuture.get(5, TimeUnit.SECONDS)
+
+            allowFirstEndToFinish.countDown()
+            disconnectFuture.get(5, TimeUnit.SECONDS)
+
+            assertThat(onEndCalls.get()).isEqualTo(1)
+            assertThat(otelTesting.spans).hasSize(1)
+        } finally {
+            allowFirstEndToFinish.countDown()
+            executor.shutdownNow()
+        }
     }
 }
