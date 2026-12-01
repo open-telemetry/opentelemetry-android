@@ -44,6 +44,8 @@ subprojects {
             }
         val extension = instrumentationProject.extensions.getByType<TelemetryDocsExtension>()
         merge.configure {
+            mustRunAfter(instrumentationProject.tasks.withType<Test>())
+            mustRunAfter(instrumentationProject.tasks.matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTest") })
             scopeNames.addAll(extension.scopeNames)
             observationFiles.from(observations.asFileTree.matching { include("**/*.telemetry.json") })
         }
