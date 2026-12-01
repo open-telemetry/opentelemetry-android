@@ -87,6 +87,13 @@ internal class RuntimeDetailsExtractorTest {
         val details = RuntimeDetailsExtractor(File("/tmp"))
         val crashDetails = CrashDetails(Thread.currentThread(), NullPointerException())
 
+        val validIntent =
+            mockk<Intent> {
+                every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns 50
+                every { getIntExtra(BatteryManager.EXTRA_SCALE, -1) } returns 100
+            }
+        details.onReceive(context, validIntent)
+
         val invalidIntent =
             mockk<Intent> {
                 every { getIntExtra(BatteryManager.EXTRA_LEVEL, -1) } returns level
