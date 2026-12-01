@@ -38,11 +38,7 @@ object HttpUrlReplacements {
         // Ensure ending of un-ended spans while connection is still alive
         // If disconnect is not called, harvester thread if scheduled, takes care of ending any
         // un-ended spans.
-        val info = activeURLConnections[connection]
-        if (info != null && !info.reported.get()) {
-            reportWithResponseCode(connection)
-        }
-
+        reportWithResponseCode(connection)
         connection.disconnect()
     }
 
@@ -288,12 +284,19 @@ object HttpUrlReplacements {
         connection: URLConnection,
         exception: IOException,
     ) {
-        endTracing(connection, UNKNOWN_RESPONSE_CODE, exception)
+        val info = activeURLConnections[connection] ?: return
+        endTracing(connection, info, UNKNOWN_RESPONSE_CODE, exception)
     }
 
-    private fun reportWithResponseCode(connection: HttpURLConnection) {
+    private fun reportWithResponseCode(
+        connection: HttpURLConnection,
+        info: HttpURLConnectionInfo? = activeURLConnections[connection],
+    ) {
+        if (info == null || info.reported.get()) {
+            return
+        }
         try {
-            endTracing(connection, connection.getResponseCode(), null)
+            endTracing(connection, info, connection.getResponseCode(), null)
         } catch (exception: IOException) {
             logger.log(
                 Level.FINE,
@@ -309,10 +312,10 @@ object HttpUrlReplacements {
 
     private fun endTracing(
         connection: URLConnection,
+        info: HttpURLConnectionInfo,
         responseCode: Int,
         error: Throwable?,
     ) {
-        val info = activeURLConnections[connection] ?: return
         if (info.reported.compareAndSet(false, true)) {
             try {
                 httpURLInstrumenter?.end(info.context, connection, responseCode, error)
@@ -395,7 +398,7 @@ object HttpUrlReplacements {
         for (connection in activeURLConnections.keys) {
             val info = activeURLConnections[connection]
             if (connection is HttpURLConnection && info != null && info.isIdleAndUnreported(timeNow, timeInterval)) {
-                reportWithResponseCode(connection)
+                reportWithResponseCode(connection, info)
             }
         }
     }
