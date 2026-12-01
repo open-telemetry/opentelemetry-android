@@ -136,16 +136,23 @@ internal object TelemetryDocsMerger {
 
     private fun readRegistry(file: File): List<Group> {
         val root = JsonSlurper().parse(file) as Map<*, *>
-        return (root["groups"] as List<*>).map { value ->
-            val group = value as Map<*, *>
+        val groups = (root["groups"] as List<*>).map { it as Map<*, *> }
+        val localGroupIds =
+            groups
+                .filter { group ->
+                    val lineage = group["lineage"] as? Map<*, *>
+                    val provenance = lineage?.get("provenance") as? Map<*, *>
+                    (provenance?.get("schema_url") as? String)
+                        ?.startsWith("https://opentelemetry.io/schemas/opentelemetry-android/") == true
+                }.map { it.requiredString("id", file) }
+                .toSet()
+        return groups.map { group ->
             val lineage = group["lineage"] as? Map<*, *>
-            val provenance = lineage?.get("provenance") as? Map<*, *>
             val attributeLineage = lineage?.get("attributes") as? Map<*, *>
-            val local =
-                (provenance?.get("schema_url") as? String)
-                    ?.startsWith("https://opentelemetry.io/schemas/opentelemetry-android/") == true
+            val id = group.requiredString("id", file)
+            val local = id in localGroupIds
             Group(
-                group.requiredString("id", file),
+                id,
                 group.requiredString("type", file),
                 group["name"] as? String,
                 group["span_kind"] as? String,
@@ -154,7 +161,7 @@ internal object TelemetryDocsMerger {
                     val attribute = item as Map<*, *>
                     val name = attribute.requiredString("name", file)
                     val source = attributeLineage?.get(name) as? Map<*, *>
-                    val localAttribute = (source?.get("source_group") as? String)?.startsWith("registry.android") ?: local
+                    val localAttribute = (source?.get("source_group") as? String)?.let { it in localGroupIds } ?: local
                     RegistryAttribute(
                         name,
                         attribute["requirement_level"] == "required",
