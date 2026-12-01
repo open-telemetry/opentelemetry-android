@@ -39,9 +39,8 @@ class FilteringSpanExporterConfiguration internal constructor(
     }
 
     /** Rejects spans when any listed attribute is present and its predicate returns true. */
-    @Suppress("UNCHECKED_CAST")
-    fun rejectSpansWithMatchingAttributes(attrRejection: MutableMap<AttributeKey<*>, Function1<*, Boolean>>) {
-        rejectMatchingAttributes(attrRejection) { match, value -> (match as (Any) -> Boolean)(value) }
+    fun rejectSpansWithMatchingAttributes(attrRejection: MutableMap<AttributeKey<*>, (Any) -> Boolean>) {
+        rejectMatchingAttributes(attrRejection) { match, value -> match(value) }
     }
 
     internal fun <P> rejectMatchingAttributes(

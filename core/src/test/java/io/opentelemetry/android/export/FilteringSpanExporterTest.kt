@@ -35,9 +35,9 @@ internal class FilteringSpanExporterTest {
         val spans = listOf(span1, span2, span3, span4, span5, span6, span7, span8)
 
         val attrRejects =
-            mutableMapOf<AttributeKey<*>, Function1<*, Boolean>>(
-                AttributeKey.stringKey("herp") to { value: String -> value == "derp" },
-                AttributeKey.stringKey("dig") to { value: String -> value.startsWith("d") },
+            mutableMapOf<AttributeKey<*>, (Any) -> Boolean>(
+                AttributeKey.stringKey("herp") to { value: Any -> value == "derp" },
+                AttributeKey.stringKey("dig") to { value: Any -> value is String && value.startsWith("d") },
             )
 
         val exporter = mockk<SpanExporter>()
