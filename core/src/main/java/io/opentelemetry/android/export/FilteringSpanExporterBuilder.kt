@@ -6,24 +6,18 @@
 package io.opentelemetry.android.export
 
 import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.contrib.interceptor.InterceptableSpanExporter
-import io.opentelemetry.contrib.interceptor.api.Interceptor
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import java.util.function.Predicate
 
-@Suppress("UNCHECKED_CAST")
+private const val DEPRECATION_MESSAGE = "Use FilteringSpanExporter.with. This builder will be removed in 1.11.0."
+
+@Deprecated(DEPRECATION_MESSAGE)
+@Suppress("DEPRECATION")
 class FilteringSpanExporterBuilder internal constructor(
-    private val delegate: SpanExporter,
+    delegate: SpanExporter,
 ) {
-    private var predicate: (SpanData) -> Boolean = { false }
-    private val interceptor: Interceptor<SpanData> =
-        Interceptor<SpanData> { item ->
-            when {
-                predicate(item) -> null
-                else -> item
-            }
-        }
+    private val configuration = FilteringSpanExporterConfiguration(delegate)
 
     /**
      * Creates a SpanExporter that will not export any spans whose name matches the given name. All
@@ -32,7 +26,8 @@ class FilteringSpanExporterBuilder internal constructor(
      * @param name - Entire case-sensitive span name to match for exclusion
      * @return a SpanExporter
      */
-    fun rejectSpansNamed(name: String): FilteringSpanExporterBuilder = rejecting { span: SpanData -> name == span.name }
+    @Deprecated(DEPRECATION_MESSAGE)
+    fun rejectSpansNamed(name: String): FilteringSpanExporterBuilder = apply { configuration.rejectSpansNamed(name) }
 
     /**
      * Creates a SpanExporter that will not export any spans whose name matches the given predicate.
@@ -41,8 +36,9 @@ class FilteringSpanExporterBuilder internal constructor(
      * @param spanNamePredicate - predicate to test the span name against
      * @return a SpanExporter
      */
-    fun rejectSpansNamed(spanNamePredicate: (String) -> Boolean): FilteringSpanExporterBuilder =
-        rejecting { span: SpanData -> spanNamePredicate(span.name) }
+    @Deprecated(DEPRECATION_MESSAGE)
+    fun rejectSpansNamed(spanNamePredicate: Predicate<String>): FilteringSpanExporterBuilder =
+        apply { configuration.rejectSpansNamed(spanNamePredicate::test) }
 
     /**
      * Creates a SpanExporter that will not export any spans whose name contains the given
@@ -51,8 +47,9 @@ class FilteringSpanExporterBuilder internal constructor(
      * @param substring - Substring go match within the span name
      * @return a SpanExporter
      */
+    @Deprecated(DEPRECATION_MESSAGE)
     fun rejectSpansWithNameContaining(substring: String): FilteringSpanExporterBuilder =
-        rejecting { span: SpanData -> span.name.contains(substring) }
+        apply { configuration.rejectSpansWithNameContaining(substring) }
 
     /**
      * Creates a span exporter that will not export any spans whose SpanData matches the rejecting
@@ -61,45 +58,16 @@ class FilteringSpanExporterBuilder internal constructor(
      * @param predicate A predicate that returns true when a span is to be rejected
      * @return this
      */
-    fun rejecting(predicate: (SpanData) -> Boolean): FilteringSpanExporterBuilder {
-        val previous = this.predicate
-        this.predicate = { span -> previous(span) || predicate(span) }
-        return this
-    }
+    @Deprecated(DEPRECATION_MESSAGE)
+    fun rejecting(predicate: Predicate<SpanData>): FilteringSpanExporterBuilder = apply { configuration.rejecting(predicate::test) }
 
-    fun rejectSpansWithMatchingAttributes(
-        attrRejection: MutableMap<AttributeKey<*>, Function1<*, Boolean>>,
-    ): FilteringSpanExporterBuilder = rejectMatchingAttributes(attrRejection) { match, value -> (match as (Any) -> Boolean)(value) }
-
-    fun build(): SpanExporter = InterceptableSpanExporter(delegate, interceptor)
-
-    // Keep these descriptors for callers compiled against the original builder.
-    @Deprecated("Retained for binary compatibility until 1.11.0.", level = DeprecationLevel.HIDDEN)
-    fun rejectSpansNamed(spanNamePredicate: Predicate<String>): FilteringSpanExporterBuilder = rejectSpansNamed(spanNamePredicate::test)
-
-    @Deprecated("Retained for binary compatibility until 1.11.0.", level = DeprecationLevel.HIDDEN)
-    fun rejecting(predicate: Predicate<SpanData>): FilteringSpanExporterBuilder = rejecting(predicate::test)
-
-    @Deprecated("Retained for binary compatibility until 1.11.0.", level = DeprecationLevel.HIDDEN)
+    @Deprecated(DEPRECATION_MESSAGE)
+    @Suppress("UNCHECKED_CAST")
     fun rejectSpansWithAttributesMatching(attrRejection: MutableMap<AttributeKey<*>, Predicate<*>>): FilteringSpanExporterBuilder =
-        rejectLegacyAttributes(attrRejection)
-
-    internal fun rejectLegacyAttributes(attrRejection: MutableMap<AttributeKey<*>, Predicate<*>>): FilteringSpanExporterBuilder =
-        rejectMatchingAttributes(attrRejection) { match, value -> (match as Predicate<Any>).test(value) }
-
-    private fun <P> rejectMatchingAttributes(
-        attrRejection: MutableMap<AttributeKey<*>, P>,
-        matches: (P, Any) -> Boolean,
-    ): FilteringSpanExporterBuilder {
-        if (attrRejection.isEmpty()) {
-            return this
+        apply {
+            configuration.rejectMatchingAttributes(attrRejection) { match, value -> (match as Predicate<Any>).test(value) }
         }
-        return rejecting { span ->
-            val attributes = span.attributes
-            attrRejection.any { (key, valuePredicate) ->
-                val attributeValue = attributes.get(key)
-                attributeValue != null && matches(valuePredicate, attributeValue)
-            }
-        }
-    }
+
+    @Deprecated(DEPRECATION_MESSAGE)
+    fun build(): SpanExporter = configuration.build()
 }

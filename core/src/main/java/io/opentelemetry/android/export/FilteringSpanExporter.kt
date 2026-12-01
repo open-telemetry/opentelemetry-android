@@ -20,21 +20,17 @@ object FilteringSpanExporter {
      */
     @JvmStatic
     @Deprecated("Use FilteringSpanExporter.with to configure the exporter. This method will be removed in 1.11.0.")
-    fun builder(delegate: SpanExporter): DeprecatedFilteringSpanExporterBuilder = DeprecatedFilteringSpanExporterBuilder(delegate)
-
-    @JvmStatic
-    @JvmName("builder")
-    @Deprecated("Retained for binary compatibility until 1.11.0.", level = DeprecationLevel.HIDDEN)
-    fun builderForBinaryCompatibility(delegate: SpanExporter): FilteringSpanExporterBuilder = FilteringSpanExporterBuilder(delegate)
+    @Suppress("DEPRECATION")
+    fun builder(delegate: SpanExporter): FilteringSpanExporterBuilder = FilteringSpanExporterBuilder(delegate)
 
     /**
-     * Configures span filters using [FilteringSpanExporterBuilder] and returns the exporter.
+     * Configures span filters using [FilteringSpanExporterConfiguration] and returns the exporter.
      *
      * @since 1.10.0
      */
     @JvmStatic
     fun with(
         delegate: SpanExporter,
-        build: FilteringSpanExporterBuilder.() -> Unit,
-    ): SpanExporter = FilteringSpanExporterBuilder(delegate).apply(build).build()
+        build: FilteringSpanExporterConfiguration.() -> Unit,
+    ): SpanExporter = FilteringSpanExporterConfiguration(delegate).apply(build).build()
 }
