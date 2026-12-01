@@ -26,6 +26,7 @@ import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_TYPE_KEY
 import io.opentelemetry.android.semconv.events.AppScreenLongpressEvent.Companion.APP_SCREEN_LONGPRESS_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetLongpressEvent.Companion.APP_WIDGET_LONGPRESS_EVENT_NAME
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey.longKey
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_X
@@ -37,9 +38,9 @@ import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import mockView
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.runner.RunWith
@@ -48,7 +49,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @ExtendWith(MockKExtension::class)
 class ViewLongPressInstrumentationTest {
-    private lateinit var openTelemetryRule: OpenTelemetryRule
+    @get:Rule
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     @MockK
     lateinit var window: Window
@@ -64,7 +66,6 @@ class ViewLongPressInstrumentationTest {
 
     @Before
     fun setUp() {
-        openTelemetryRule = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
     }
 
