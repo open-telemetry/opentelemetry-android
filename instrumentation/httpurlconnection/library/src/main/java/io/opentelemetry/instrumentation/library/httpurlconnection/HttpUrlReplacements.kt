@@ -312,9 +312,13 @@ object HttpUrlReplacements {
         responseCode: Int,
         error: Throwable?,
     ) {
-        val info = activeURLConnections.remove(connection) ?: return
+        val info = activeURLConnections[connection] ?: return
         if (info.reported.compareAndSet(false, true)) {
-            httpURLInstrumenter?.end(info.context, connection, responseCode, error)
+            try {
+                httpURLInstrumenter?.end(info.context, connection, responseCode, error)
+            } finally {
+                activeURLConnections.remove(connection, info)
+            }
         }
     }
 

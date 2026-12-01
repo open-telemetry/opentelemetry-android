@@ -215,4 +215,44 @@ internal class HttpUrlReplacementsTest {
             executor.shutdownNow()
         }
     }
+
+    @Test
+    fun `reentrant header read during onEnd does not start a second span`() {
+        val instrumentation =
+            HttpUrlInstrumentation().apply {
+                addAttributesExtractor(
+                    object : AttributesExtractor<URLConnection, Int?> {
+                        override fun onStart(
+                            attributes: AttributesBuilder,
+                            parentContext: Context,
+                            connection: URLConnection,
+                        ) {
+                        }
+
+                        override fun onEnd(
+                            attributes: AttributesBuilder,
+                            context: Context,
+                            connection: URLConnection,
+                            responseCode: Int?,
+                            error: Throwable?,
+                        ) {
+                            HttpUrlReplacements.replacementForHeaderField(connection, "X-Test")
+                        }
+                    },
+                )
+            }
+        HttpUrlConnectionSingletons.configure(instrumentation, otelTesting.openTelemetry)
+
+        val httpConnection = mockk<HttpURLConnection>(relaxed = true)
+        every { httpConnection.url } returns URL("http://localhost/reentrant")
+        every { httpConnection.requestMethod } returns "GET"
+        every { httpConnection.responseCode } returns 200
+        every { httpConnection.getHeaderField("X-Test") } returns "value"
+
+        HttpUrlReplacements.replacementForConnect(httpConnection)
+        HttpUrlReplacements.replacementForDisconnect(httpConnection)
+        HttpUrlReplacements.reportIdleConnectionsOlderThan(0)
+
+        assertThat(otelTesting.spans).hasSize(1)
+    }
 }
