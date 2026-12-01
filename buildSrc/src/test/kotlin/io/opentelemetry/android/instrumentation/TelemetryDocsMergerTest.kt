@@ -98,7 +98,7 @@ class TelemetryDocsMergerTest {
             merge(
                 listOf(
                     group("event", "local", listOf("local", "upstream"), local = true, localAttributes = setOf("local")),
-                    group("attribute_group", "android", listOf("activity.name"), local = true),
+                    group("attribute_group", "android", listOf("activity.name", "local"), local = true, id = "registry.android.semconv"),
                     group("attribute_group", "upstream", listOf("server.address")),
                 ),
                 listOf(
@@ -118,6 +118,23 @@ class TelemetryDocsMergerTest {
             "name: \"server.address\"",
             "registry: upstream",
         )
+    }
+
+    @Test
+    fun `classifies upstream android sources as upstream in matched signals and registry fallback`() {
+        val attributes = listOf("android.app.state", "android.os.api_level")
+        val output =
+            merge(
+                listOf(
+                    group("event", "lifecycle", attributes, attributeSources = attributes.associateWith { "registry.android" }),
+                    group("attribute_group", "android", attributes, id = "registry.android"),
+                ),
+                listOf(signal("event", "lifecycle", attributes), signal("log", "custom", attributes)),
+            )
+        assertThat(output)
+            .contains("registry_id: \"event.lifecycle\"", "registry_id: \"unidentified\"")
+            .doesNotContain("registry: local")
+        assertThat(Regex("registry: upstream").findAll(output).count()).isEqualTo(4)
     }
 
     @Test
@@ -201,14 +218,19 @@ class TelemetryDocsMergerTest {
         local: Boolean = false,
         localAttributes: Set<String> = emptySet(),
         kind: String = "client",
+        id: String = "$type.$name",
+        attributeSources: Map<String, String> = emptyMap(),
     ): Map<String, Any> {
         val schema = if (local) "opentelemetry-android/0.1.0" else "1.45.0"
         val lineage =
             attributes.associateWith {
-                mapOf("source_group" to if (it in localAttributes) "registry.android.semconv" else "registry.upstream")
+                mapOf(
+                    "source_group" to
+                        (attributeSources[it] ?: if (it in localAttributes) "registry.android.semconv" else "registry.upstream"),
+                )
             }
         return mapOf(
-            "id" to "$type.$name",
+            "id" to id,
             "type" to type,
             "name" to name,
             "span_kind" to kind,
