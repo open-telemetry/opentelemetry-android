@@ -1,5 +1,6 @@
 plugins {
     id("otel.android-app-conventions")
+    id("otel.android.telemetry-docs")
     id("net.bytebuddy.byte-buddy-gradle-plugin")
 }
 
@@ -12,4 +13,8 @@ dependencies {
     implementation(libs.opentelemetry.exporter.otlp)
     androidTestImplementation(libs.okhttp.mockwebserver)
     implementation(project(":test-common"))
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.okhttp-3.0")
 }
