@@ -251,6 +251,7 @@ internal class HttpUrlReplacementsTest {
 
         HttpUrlReplacements.replacementForConnect(httpConnection)
         HttpUrlReplacements.replacementForDisconnect(httpConnection)
+        every { SystemClock.uptimeMillis() } returns 1001L
         HttpUrlReplacements.reportIdleConnectionsOlderThan(0)
 
         assertThat(otelTesting.spans).hasSize(1)
