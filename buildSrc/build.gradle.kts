@@ -29,4 +29,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("junitVersion", libs.versions.junit.get())
 }

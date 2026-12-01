@@ -19,6 +19,7 @@ class TelemetryDocsPluginTest {
     lateinit var directory: File
 
     private val modules = listOf("library", "testing")
+    private val junitVersion = requireNotNull(System.getProperty("junitVersion"))
     private val output get() = File(directory, "instrumentation/toy/telemetry.yaml")
 
     @BeforeEach
@@ -49,9 +50,9 @@ class TelemetryDocsPluginTest {
                 plugins { id 'java'; id 'otel.android.telemetry-docs' }
                 repositories { mavenCentral() }
                 dependencies {
-                    testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.3'
-                    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.3'
-                    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+                    testImplementation 'org.junit.jupiter:junit-jupiter-api:$junitVersion'
+                    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:$junitVersion'
+                    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:$junitVersion'
                 }
                 telemetryDocs { scopeNames 'toy.$module' }
                 test {
