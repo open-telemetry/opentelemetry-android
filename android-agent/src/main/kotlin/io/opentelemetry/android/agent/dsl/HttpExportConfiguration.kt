@@ -22,7 +22,8 @@ class HttpExportConfiguration internal constructor() {
     var baseUrl: String = ""
 
     /**
-     * Static global headers that should be attached to any HTTP export requests.
+     * Static global headers that should be attached to any HTTP export requests. These override
+     * signal-specific [EndpointConfiguration.headers]; [headerSupplier] values override both.
      */
     var baseHeaders: Map<String, String> = emptyMap()
 
@@ -58,6 +59,19 @@ class HttpExportConfiguration internal constructor() {
     private val spansConfig: EndpointConfiguration = EndpointConfiguration("")
     private val logsConfig: EndpointConfiguration = EndpointConfiguration("")
     private val metricsConfig: EndpointConfiguration = EndpointConfiguration("")
+
+    @OptIn(Incubating::class)
+    internal fun validate() {
+        require(sslContext == null || clientTls == null) {
+            "sslContext and clientTls cannot be combined"
+        }
+    }
+
+    internal fun spansEndpointUrl(): String = chooseUrlSource(spansConfig)
+
+    internal fun logsEndpointUrl(): String = chooseUrlSource(logsConfig)
+
+    internal fun metricsEndpointUrl(): String = chooseUrlSource(metricsConfig)
 
     internal fun spansEndpoint(): HttpEndpointConnectivity =
         @OptIn(Incubating::class)

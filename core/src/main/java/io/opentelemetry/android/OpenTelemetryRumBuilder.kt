@@ -16,6 +16,7 @@ import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.export.BufferDelegatingLogExporter
 import io.opentelemetry.android.export.BufferDelegatingMetricExporter
 import io.opentelemetry.android.export.BufferDelegatingSpanExporter
+import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import io.opentelemetry.android.features.diskbuffering.SignalFromDiskExporter
 import io.opentelemetry.android.features.diskbuffering.SignalFromDiskExporter.Companion.set
 import io.opentelemetry.android.features.diskbuffering.scheduler.DiskBufferingEnablement
@@ -76,10 +77,12 @@ import io.opentelemetry.sdk.trace.samplers.Sampler
 import java.io.File
 import java.io.IOException
 import java.util.function.BiFunction
-import java.util.function.Consumer
 import java.util.function.Function
-import java.util.function.Predicate
 import kotlin.time.Duration.Companion.milliseconds
+
+internal typealias TracerProviderCustomizer = (SdkTracerProviderBuilder, Context) -> SdkTracerProviderBuilder
+internal typealias MeterProviderCustomizer = (SdkMeterProviderBuilder, Context) -> SdkMeterProviderBuilder
+internal typealias LoggerProviderCustomizer = (SdkLoggerProviderBuilder, Context) -> SdkLoggerProviderBuilder
 
 /**
  * A builder of [OpenTelemetryRum]. It enabled configuring the OpenTelemetry SDK and disabling
@@ -105,11 +108,11 @@ class OpenTelemetryRumBuilder internal constructor(
     }
 
     private var clock: Clock = OtelAndroidClock()
-    private val tracerProviderCustomizers: MutableList<BiFunction<SdkTracerProviderBuilder, Context, SdkTracerProviderBuilder>> =
+    private val tracerProviderCustomizers: MutableList<TracerProviderCustomizer> =
         mutableListOf()
-    private val meterProviderCustomizers: MutableList<BiFunction<SdkMeterProviderBuilder, Context, SdkMeterProviderBuilder>> =
+    private val meterProviderCustomizers: MutableList<MeterProviderCustomizer> =
         mutableListOf()
-    private val loggerProviderCustomizers: MutableList<BiFunction<SdkLoggerProviderBuilder, Context, SdkLoggerProviderBuilder>> =
+    private val loggerProviderCustomizers: MutableList<LoggerProviderCustomizer> =
         mutableListOf()
     private val instrumentations: MutableList<AndroidInstrumentation> =
         mutableListOf()
@@ -128,7 +131,7 @@ class OpenTelemetryRumBuilder internal constructor(
     private var sessionProvider: SessionProvider = SessionProvider.getNoop()
 
     // Filters only the owned batch processor; custom processors keep their existing behavior.
-    internal var logRecordFilter: Predicate<ReadWriteLogRecord>? = null
+    internal var logRecordFilter: ((ReadWriteLogRecord) -> Boolean)? = null
     private var cacheStorageOverride: CacheStorage? = null
     private var periodicTaskSchedulerOverride: PeriodicTaskScheduler? = null
 
@@ -163,9 +166,28 @@ class OpenTelemetryRumBuilder internal constructor(
      * configuration function will cause any resource customizers to be ignored that were configured
      * via [.setResource].
      */
+    @Deprecated(
+        "Use registerTracerProviderCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerTracerProviderCustomizer(customizer::apply)"),
+    )
     fun addTracerProviderCustomizer(
         customizer: BiFunction<SdkTracerProviderBuilder, Context, SdkTracerProviderBuilder>,
-    ): OpenTelemetryRumBuilder {
+    ): OpenTelemetryRumBuilder = registerTracerProviderCustomizer(customizer::apply)
+
+    /**
+     * Adds a function to invoke with the [SdkTracerProviderBuilder] and [Context] to allow
+     * customization. The return value of the function will replace the passed-in
+     * builder.
+     *
+     * Customizers run in registration order.
+     * Setting a sampler preserves existing span session IDs, including IDs supplied by sampling.
+     *
+     * Calling [SdkTracerProviderBuilder.setResource] inside of your configuration function
+     * will cause any resource customizers to be ignored that were configured via [.setResource].
+     *
+     * @since 1.10.0
+     */
+    fun registerTracerProviderCustomizer(customizer: TracerProviderCustomizer): OpenTelemetryRumBuilder {
         tracerProviderCustomizers.add(customizer)
         return this
     }
@@ -181,9 +203,27 @@ class OpenTelemetryRumBuilder internal constructor(
      * configuration function will cause any resource customizers to be ignored that were configured
      * via [.setResource].
      */
+    @Deprecated(
+        "Use registerMeterProviderCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerMeterProviderCustomizer(customizer::apply)"),
+    )
     fun addMeterProviderCustomizer(
         customizer: BiFunction<SdkMeterProviderBuilder, Context, SdkMeterProviderBuilder>,
-    ): OpenTelemetryRumBuilder {
+    ): OpenTelemetryRumBuilder = registerMeterProviderCustomizer(customizer::apply)
+
+    /**
+     * Adds a function to invoke with the [SdkMeterProviderBuilder] and [Context] to allow
+     * customization. The return value of the function will replace the passed-in
+     * builder.
+     *
+     * Customizers run in registration order.
+     *
+     * Calling [SdkMeterProviderBuilder.setResource] inside of your configuration function
+     * will cause any resource customizers to be ignored that were configured via [.setResource].
+     *
+     * @since 1.10.0
+     */
+    fun registerMeterProviderCustomizer(customizer: MeterProviderCustomizer): OpenTelemetryRumBuilder {
         meterProviderCustomizers.add(customizer)
         return this
     }
@@ -199,9 +239,27 @@ class OpenTelemetryRumBuilder internal constructor(
      * configuration function will cause any resource customizers to be ignored that were configured
      * via [.setResource].
      */
+    @Deprecated(
+        "Use registerLoggerProviderCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerLoggerProviderCustomizer(customizer::apply)"),
+    )
     fun addLoggerProviderCustomizer(
         customizer: BiFunction<SdkLoggerProviderBuilder, Context, SdkLoggerProviderBuilder>,
-    ): OpenTelemetryRumBuilder {
+    ): OpenTelemetryRumBuilder = registerLoggerProviderCustomizer(customizer::apply)
+
+    /**
+     * Adds a function to invoke with the [SdkLoggerProviderBuilder] and [Context] to allow
+     * customization. The return value of the function will replace the passed-in
+     * builder.
+     *
+     * Customizers run in registration order.
+     *
+     * Calling [SdkLoggerProviderBuilder.setResource] inside of your configuration function
+     * will cause any resource customizers to be ignored that were configured via [.setResource].
+     *
+     * @since 1.10.0
+     */
+    fun registerLoggerProviderCustomizer(customizer: LoggerProviderCustomizer): OpenTelemetryRumBuilder {
         loggerProviderCustomizers.add(customizer)
         return this
     }
@@ -222,10 +280,24 @@ class OpenTelemetryRumBuilder internal constructor(
      *
      * Multiple calls will execute the customizers in order.
      */
-    fun addPropagatorCustomizer(propagatorCustomizer: Function<in TextMapPropagator, out TextMapPropagator>): OpenTelemetryRumBuilder {
+    @Deprecated(
+        "Use registerPropagatorCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerPropagatorCustomizer(propagatorCustomizer::apply)"),
+    )
+    fun addPropagatorCustomizer(propagatorCustomizer: Function<in TextMapPropagator, out TextMapPropagator>): OpenTelemetryRumBuilder =
+        registerPropagatorCustomizer(propagatorCustomizer::apply)
+
+    /**
+     * Registers a function that replaces or extends the current [TextMapPropagator].
+     * Customizers run in registration order, starting with the default propagator.
+     * Use [TextMapPropagator.composite] to combine the current propagator with additional propagators.
+     *
+     * @since 1.10.0
+     */
+    fun registerPropagatorCustomizer(customizer: (TextMapPropagator) -> TextMapPropagator): OpenTelemetryRumBuilder {
         val existing = this.propagatorCustomizer
         this.propagatorCustomizer = {
-            propagatorCustomizer.apply(existing(it))
+            customizer(existing(it))
         }
         return this
     }
@@ -236,10 +308,23 @@ class OpenTelemetryRumBuilder internal constructor(
      *
      * Multiple calls will execute the customizers in order.
      */
-    fun addSpanExporterCustomizer(spanExporterCustomizer: Function<in SpanExporter, out SpanExporter>): OpenTelemetryRumBuilder {
+    @Deprecated(
+        "Use registerSpanExporterCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerSpanExporterCustomizer(spanExporterCustomizer::apply)"),
+    )
+    fun addSpanExporterCustomizer(spanExporterCustomizer: Function<in SpanExporter, out SpanExporter>): OpenTelemetryRumBuilder =
+        registerSpanExporterCustomizer(spanExporterCustomizer::apply)
+
+    /**
+     * Registers a function that wraps or replaces the current [SpanExporter].
+     * Customizers run in registration order, starting with the default exporter.
+     *
+     * @since 1.10.0
+     */
+    fun registerSpanExporterCustomizer(customizer: (SpanExporter) -> SpanExporter): OpenTelemetryRumBuilder {
         val existing = this.spanExporterCustomizer
         this.spanExporterCustomizer = {
-            spanExporterCustomizer.apply(existing(it))
+            customizer(existing(it))
         }
         return this
     }
@@ -250,10 +335,23 @@ class OpenTelemetryRumBuilder internal constructor(
      *
      * Multiple calls will execute the customizers in order.
      */
-    fun addMetricExporterCustomizer(metricExporterCustomizer: Function<in MetricExporter, out MetricExporter>): OpenTelemetryRumBuilder {
+    @Deprecated(
+        "Use registerMetricExporterCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerMetricExporterCustomizer(metricExporterCustomizer::apply)"),
+    )
+    fun addMetricExporterCustomizer(metricExporterCustomizer: Function<in MetricExporter, out MetricExporter>): OpenTelemetryRumBuilder =
+        registerMetricExporterCustomizer(metricExporterCustomizer::apply)
+
+    /**
+     * Registers a function that wraps or replaces the current [MetricExporter].
+     * Customizers run in registration order, starting with the default exporter.
+     *
+     * @since 1.10.0
+     */
+    fun registerMetricExporterCustomizer(customizer: (MetricExporter) -> MetricExporter): OpenTelemetryRumBuilder {
         val existing = this.metricExporterCustomizer
         this.metricExporterCustomizer = {
-            metricExporterCustomizer.apply(existing(it))
+            customizer(existing(it))
         }
         return this
     }
@@ -264,12 +362,24 @@ class OpenTelemetryRumBuilder internal constructor(
      *
      * Multiple calls will execute the customizers in order.
      */
+    @Deprecated(
+        "Use registerLogRecordExporterCustomizer. This method will be removed in 1.11.0.",
+        ReplaceWith("registerLogRecordExporterCustomizer(logRecordExporterCustomizer::apply)"),
+    )
     fun addLogRecordExporterCustomizer(
         logRecordExporterCustomizer: Function<in LogRecordExporter, out LogRecordExporter>,
-    ): OpenTelemetryRumBuilder {
+    ): OpenTelemetryRumBuilder = registerLogRecordExporterCustomizer(logRecordExporterCustomizer::apply)
+
+    /**
+     * Registers a function that wraps or replaces the current [LogRecordExporter].
+     * Customizers run in registration order, starting with the default exporter.
+     *
+     * @since 1.10.0
+     */
+    fun registerLogRecordExporterCustomizer(customizer: (LogRecordExporter) -> LogRecordExporter): OpenTelemetryRumBuilder {
         val existing = this.logRecordExporterCustomizer
         this.logRecordExporterCustomizer = {
-            logRecordExporterCustomizer.apply(existing(it))
+            customizer(existing(it))
         }
         return this
     }
@@ -394,7 +504,13 @@ class OpenTelemetryRumBuilder internal constructor(
                     setPropagators(buildFinalPropagators())
                 }.build()
 
-        otelReadyListeners.forEach { it(sdk) }
+        for (listener in otelReadyListeners) {
+            try {
+                listener(sdk)
+            } catch (e: Exception) {
+                Log.w(RumConstants.OTEL_RUM_LOG_TAG, "OpenTelemetry ready listener failed", e)
+            }
+        }
 
         val delegate =
             SdkPreconfiguredRumBuilder(context, sdk, sessionProvider, config, clock, instrumentationLoader)
@@ -422,7 +538,7 @@ class OpenTelemetryRumBuilder internal constructor(
                 bufferDelegatingMetricExporter,
             )
         }
-        instrumentations.forEach(Consumer(delegate::addInstrumentation))
+        instrumentations.forEach(delegate::addInstrumentation)
         return delegate.build()
     }
 
@@ -435,51 +551,18 @@ class OpenTelemetryRumBuilder internal constructor(
         bufferDelegatingMetricExporter: BufferDelegatingMetricExporter,
     ) {
         val diskBufferingConfig = config.getDiskBufferingConfig()
-        var spanExporter: SpanExporter? = null
-        var logsExporter: LogRecordExporter? = null
-        var metricExporter: MetricExporter? = null
+        var spanExporter = if (config.tracingEnabled) buildSpanExporter() else null
+        var logsExporter = if (config.loggingEnabled) buildLogsExporter() else null
+        var metricExporter = if (config.metricsEnabled) buildMetricExporter() else null
         var signalFromDiskExporter: SignalFromDiskExporter? = null
 
-        if (diskBufferingConfig.enabled) {
-            spanExporter = buildSpanExporter()
-            logsExporter = buildLogsExporter()
-            metricExporter = buildMetricExporter()
-            try {
-                val diskManager = DiskManager(cacheStorage.value, diskBufferingConfig)
-                val signalsRoot = diskManager.signalsBufferDir
-                val spansDir = File(signalsRoot, "spans")
-                val metricsDir = File(signalsRoot, "metrics")
-                val logsDir = File(signalsRoot, "logs")
-                val fileConfig = createStorageConfiguration(diskManager)
-                val spanStorage = FileSpanStorage.create(spansDir, fileConfig)
-                val logStorage = FileLogRecordStorage.create(logsDir, fileConfig)
-                val metricStorage = FileMetricStorage.create(metricsDir, fileConfig)
-                signalFromDiskExporter =
-                    SignalFromDiskExporter(
-                        spanStorage = spanStorage,
-                        spanExporter = spanExporter,
-                        logStorage = logStorage,
-                        logExporter = logsExporter,
-                        metricStorage = metricStorage,
-                        metricExporter = metricExporter,
-                    )
-
-                logsExporter = LogRecordToDiskExporter.builder(logStorage).build()
-                spanExporter = SpanToDiskExporter.builder(spanStorage).build()
-                metricExporter = MetricToDiskExporter.builder(metricStorage).build()
-            } catch (e: IOException) {
-                Log.e(RumConstants.OTEL_RUM_LOG_TAG, "Could not initialize disk exporters.", e)
-            }
-        } else {
-            if (config.tracingEnabled) {
-                spanExporter = buildSpanExporter()
-            }
-            if (config.loggingEnabled) {
-                logsExporter = buildLogsExporter()
-            }
-            if (config.metricsEnabled) {
-                metricExporter = buildMetricExporter()
-            }
+        val hasAnySignalEnabled = config.tracingEnabled || config.loggingEnabled || config.metricsEnabled
+        if (diskBufferingConfig.enabled && hasAnySignalEnabled) {
+            val result = initializeDiskBuffering(cacheStorage, diskBufferingConfig, spanExporter, logsExporter, metricExporter)
+            spanExporter = result.spanExporter
+            logsExporter = result.logsExporter
+            metricExporter = result.metricExporter
+            signalFromDiskExporter = result.signalFromDiskExporter
         }
 
         if (spanExporter != null) {
@@ -497,6 +580,55 @@ class OpenTelemetryRumBuilder internal constructor(
 
         scheduleDiskTelemetryReader(periodicTaskScheduler, signalFromDiskExporter)
     }
+
+    private fun initializeDiskBuffering(
+        cacheStorage: Lazy<CacheStorage>,
+        diskBufferingConfig: DiskBufferingConfig,
+        initialSpans: SpanExporter?,
+        initialLogs: LogRecordExporter?,
+        initialMetrics: MetricExporter?,
+    ): DiskBufferingResult {
+        try {
+            val diskManager = DiskManager(cacheStorage.value, diskBufferingConfig)
+            val signalsRoot = diskManager.signalsBufferDir
+            val fileConfig = createStorageConfiguration(diskManager)
+
+            val spanStorage = if (config.tracingEnabled) FileSpanStorage.create(File(signalsRoot, "spans"), fileConfig) else null
+            val logStorage = if (config.loggingEnabled) FileLogRecordStorage.create(File(signalsRoot, "logs"), fileConfig) else null
+            val metricStorage = if (config.metricsEnabled) FileMetricStorage.create(File(signalsRoot, "metrics"), fileConfig) else null
+
+            val signalFromDiskExporter =
+                if (spanStorage != null || logStorage != null || metricStorage != null) {
+                    SignalFromDiskExporter(
+                        spanStorage = spanStorage,
+                        spanExporter = initialSpans,
+                        logStorage = logStorage,
+                        logExporter = initialLogs,
+                        metricStorage = metricStorage,
+                        metricExporter = initialMetrics,
+                    )
+                } else {
+                    null
+                }
+
+            return DiskBufferingResult(
+                spanExporter = spanStorage?.let { SpanToDiskExporter.builder(it).build() } ?: initialSpans,
+                logsExporter = logStorage?.let { LogRecordToDiskExporter.builder(it).build() } ?: initialLogs,
+                metricExporter = metricStorage?.let { MetricToDiskExporter.builder(it).build() } ?: initialMetrics,
+                signalFromDiskExporter = signalFromDiskExporter,
+            )
+        } catch (e: Exception) {
+            Log.e(RumConstants.OTEL_RUM_LOG_TAG, "Could not initialize disk exporters.", e)
+            return DiskBufferingResult(initialSpans, initialLogs, initialMetrics, null)
+        }
+    }
+
+    private class DiskBufferingResult(
+        val spanExporter: SpanExporter?,
+        val logsExporter: LogRecordExporter?,
+        val metricExporter: MetricExporter?,
+        val signalFromDiskExporter: SignalFromDiskExporter?,
+    )
 
     @Throws(IOException::class)
     private fun createStorageConfiguration(diskManager: DiskManager): FileStorageConfiguration {
@@ -553,7 +685,7 @@ class OpenTelemetryRumBuilder internal constructor(
         if (config.hasGlobalAttributes()) {
             // Add span processor that appends global attributes.
             val appender = GlobalAttributesSpanAppender(config.getGlobalAttributesSupplier())
-            addTracerProviderCustomizer { tracerProviderBuilder: SdkTracerProviderBuilder, _: Context ->
+            registerTracerProviderCustomizer { tracerProviderBuilder: SdkTracerProviderBuilder, _: Context ->
                 tracerProviderBuilder.addSpanProcessor(appender)
             }
         }
@@ -562,12 +694,12 @@ class OpenTelemetryRumBuilder internal constructor(
         if (config.shouldIncludeNetworkAttributes()) {
             val networkProvider = NetworkProviderHolder.get(context)
             // Add span processor that appends network attributes.
-            addTracerProviderCustomizer { tracerProviderBuilder: SdkTracerProviderBuilder, _: Context ->
+            registerTracerProviderCustomizer { tracerProviderBuilder: SdkTracerProviderBuilder, _: Context ->
                 val networkAttributesSpanAppender = NetworkAttributesSpanAppender.create(networkProvider)
                 tracerProviderBuilder.addSpanProcessor(networkAttributesSpanAppender)
             }
             // Add log record processor that appends network attributes.
-            addLoggerProviderCustomizer { builder: SdkLoggerProviderBuilder, _: Context ->
+            registerLoggerProviderCustomizer { builder: SdkLoggerProviderBuilder, _: Context ->
                 val processor = NetworkAttributesLogRecordAppender(networkProvider)
                 builder.addLogRecordProcessor(processor)
             }
@@ -576,26 +708,20 @@ class OpenTelemetryRumBuilder internal constructor(
 
         // Add processors that append screen attribute(s)
         if (config.shouldIncludeScreenAttributes()) {
-            tracerProviderCustomizers.add(
-                0,
-                BiFunction { builder: SdkTracerProviderBuilder, _: Context ->
-                    builder.addSpanProcessor(
-                        ScreenAttributesSpanProcessor(
-                            services.visibleScreenTracker,
-                        ),
-                    )
-                },
-            )
-            loggerProviderCustomizers.add(
-                0,
-                BiFunction { builder: SdkLoggerProviderBuilder, _: Context ->
-                    builder.addLogRecordProcessor(
-                        ScreenAttributesLogRecordProcessor(
-                            services.visibleScreenTracker,
-                        ),
-                    )
-                },
-            )
+            tracerProviderCustomizers.add(0) { builder, _ ->
+                builder.addSpanProcessor(
+                    ScreenAttributesSpanProcessor(
+                        services.visibleScreenTracker,
+                    ),
+                )
+            }
+            loggerProviderCustomizers.add(0) { builder, _ ->
+                builder.addLogRecordProcessor(
+                    ScreenAttributesLogRecordProcessor(
+                        services.visibleScreenTracker,
+                    ),
+                )
+            }
         }
     }
 
@@ -606,24 +732,31 @@ class OpenTelemetryRumBuilder internal constructor(
         clock: Clock,
     ): SdkTracerProvider {
         val defaultSampler = Sampler.parentBased(Sampler.alwaysOn())
-        val sessionIdAppender = SessionIdSpanAppender(sessionProvider)
         var tracerProviderBuilder =
             SdkTracerProvider
                 .builder()
                 .setResource(resource)
                 .setClock(clock)
                 .setSampler(defaultSampler)
-                .addSpanProcessor(sessionIdAppender)
+
+        val sessionIdAppender =
+            if (config.shouldIncludeSessionId()) {
+                SessionIdSpanAppender(sessionProvider).also {
+                    tracerProviderBuilder.addSpanProcessor(it)
+                }
+            } else {
+                null
+            }
 
         val batchSpanProcessor = BatchSpanProcessor.builder(spanExporter).build()
         tracerProviderBuilder.addSpanProcessor(batchSpanProcessor)
 
         for (customizer in tracerProviderCustomizers) {
-            tracerProviderBuilder = customizer.apply(tracerProviderBuilder, context)
+            tracerProviderBuilder = customizer(tracerProviderBuilder, context)
         }
         return tracerProviderBuilder.build().also {
             // Configure before publishing the provider, after all sampler customizers have run.
-            sessionIdAppender.preserveExistingSessionId = it.sampler !== defaultSampler
+            sessionIdAppender?.preserveExistingSessionId = it.sampler !== defaultSampler
         }
     }
 
@@ -638,19 +771,23 @@ class OpenTelemetryRumBuilder internal constructor(
                 .builder()
                 .setResource(resource)
                 .setClock(clock)
-                .addLogRecordProcessor(SessionIdLogRecordAppender(sessionProvider))
-                .addLogRecordProcessor(
-                    GlobalAttributesLogRecordAppender(
-                        config.getGlobalAttributesSupplier(),
-                    ),
-                )
+
+        if (config.shouldIncludeSessionId()) {
+            loggerProviderBuilder.addLogRecordProcessor(SessionIdLogRecordAppender(sessionProvider))
+        }
+
+        loggerProviderBuilder.addLogRecordProcessor(
+            GlobalAttributesLogRecordAppender(
+                config.getGlobalAttributesSupplier(),
+            ),
+        )
         val batchLogsProcessor: LogRecordProcessor =
             BatchLogRecordProcessor.builder(logsExporter).build()
         loggerProviderBuilder.addLogRecordProcessor(
             logRecordFilter?.let { FilteringLogRecordProcessor(batchLogsProcessor, it) } ?: batchLogsProcessor,
         )
         for (customizer in loggerProviderCustomizers) {
-            loggerProviderBuilder = customizer.apply(loggerProviderBuilder, context)
+            loggerProviderBuilder = customizer(loggerProviderBuilder, context)
         }
         return loggerProviderBuilder.build()
     }
@@ -683,7 +820,7 @@ class OpenTelemetryRumBuilder internal constructor(
                 .setResource(resource)
                 .setClock(clock)
         for (customizer in meterProviderCustomizers) {
-            meterProviderBuilder = customizer.apply(meterProviderBuilder, context)
+            meterProviderBuilder = customizer(meterProviderBuilder, context)
         }
         return meterProviderBuilder.build()
     }

@@ -17,6 +17,13 @@ public final class io/opentelemetry/android/OpenTelemetryRumBuilder {
 	public final fun build ()Lio/opentelemetry/android/OpenTelemetryRum;
 	public final fun getInstrumentationLoader ()Lio/opentelemetry/android/instrumentation/AndroidInstrumentationLoader;
 	public final fun mergeResource (Lio/opentelemetry/sdk/resources/Resource;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerLogRecordExporterCustomizer (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerLoggerProviderCustomizer (Lkotlin/jvm/functions/Function2;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerMeterProviderCustomizer (Lkotlin/jvm/functions/Function2;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerMetricExporterCustomizer (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerPropagatorCustomizer (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerSpanExporterCustomizer (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
+	public final fun registerTracerProviderCustomizer (Lkotlin/jvm/functions/Function2;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun setClock (Lio/opentelemetry/sdk/common/Clock;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun setExportScheduleEnablement (Lio/opentelemetry/android/features/diskbuffering/scheduler/ScheduleEnablement;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun setResource (Lio/opentelemetry/sdk/resources/Resource;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
@@ -63,7 +70,9 @@ public final class io/opentelemetry/android/config/OtelRumConfig {
 	public final fun disableNetworkAttributes ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun disableScreenAttributes ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun disableSdkInitializationEvents ()Lio/opentelemetry/android/config/OtelRumConfig;
+	public final fun disableSessionId ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun enableSdkInitializationEvents ()Lio/opentelemetry/android/config/OtelRumConfig;
+	public final fun enableSessionId ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun getDiskBufferingConfig ()Lio/opentelemetry/android/features/diskbuffering/DiskBufferingConfig;
 	public final fun getGlobalAttributesSupplier ()Ljava/util/function/Supplier;
 	public final fun getLoggingEnabled ()Z
@@ -81,6 +90,7 @@ public final class io/opentelemetry/android/config/OtelRumConfig {
 	public final fun shouldGenerateSdkInitializationEvents ()Z
 	public final fun shouldIncludeNetworkAttributes ()Z
 	public final fun shouldIncludeScreenAttributes ()Z
+	public final fun shouldIncludeSessionId ()Z
 	public final fun suppressInstrumentation (Ljava/lang/String;)Lio/opentelemetry/android/config/OtelRumConfig;
 }
 
@@ -94,6 +104,7 @@ public final class io/opentelemetry/android/export/AttributeModifyingSpanExporte
 public final class io/opentelemetry/android/export/FilteringSpanExporter {
 	public static final field INSTANCE Lio/opentelemetry/android/export/FilteringSpanExporter;
 	public static final fun builder (Lio/opentelemetry/sdk/trace/export/SpanExporter;)Lio/opentelemetry/android/export/FilteringSpanExporterBuilder;
+	public static final fun with (Lio/opentelemetry/sdk/trace/export/SpanExporter;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/sdk/trace/export/SpanExporter;
 }
 
 public final class io/opentelemetry/android/export/FilteringSpanExporterBuilder {
@@ -103,6 +114,14 @@ public final class io/opentelemetry/android/export/FilteringSpanExporterBuilder 
 	public final fun rejectSpansWithAttributesMatching (Ljava/util/Map;)Lio/opentelemetry/android/export/FilteringSpanExporterBuilder;
 	public final fun rejectSpansWithNameContaining (Ljava/lang/String;)Lio/opentelemetry/android/export/FilteringSpanExporterBuilder;
 	public final fun rejecting (Ljava/util/function/Predicate;)Lio/opentelemetry/android/export/FilteringSpanExporterBuilder;
+}
+
+public final class io/opentelemetry/android/export/FilteringSpanExporterConfiguration {
+	public final fun rejectSpansNamed (Ljava/lang/String;)V
+	public final fun rejectSpansNamed (Lkotlin/jvm/functions/Function1;)V
+	public final fun rejectSpansWithMatchingAttributes (Ljava/util/Map;)V
+	public final fun rejectSpansWithNameContaining (Ljava/lang/String;)V
+	public final fun rejecting (Lkotlin/jvm/functions/Function1;)V
 }
 
 public final class io/opentelemetry/android/features/diskbuffering/DiskBufferingConfig {
