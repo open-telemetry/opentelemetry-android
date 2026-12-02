@@ -77,6 +77,7 @@
       // bytecode. Remove this once the project's jvm_target is raised to 11+.
       matchPackageNames: [
         'androidx.compose.ui:**',
+        'androidx.compose.animation:**',
       ],
       allowedVersions: '<1.12.0',
     },
