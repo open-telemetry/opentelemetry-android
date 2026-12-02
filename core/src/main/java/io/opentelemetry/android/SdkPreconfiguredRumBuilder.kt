@@ -13,7 +13,6 @@ import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
 import io.opentelemetry.android.instrumentation.InstrumentationConfigurators
-import io.opentelemetry.android.internal.InstrumentationSorter
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.common.Clock
@@ -108,14 +107,12 @@ class SdkPreconfiguredRumBuilder internal constructor(
 
     /**
      * Enabled means non-suppressed. This method returns all non-suppressed instrumentations, sorted
-     * topologically according to their relative ordering constraints.
+     * by [AndroidInstrumentation.order] (preserving discovery order for equal priorities).
      */
-    internal fun getEnabledInstrumentations(): List<AndroidInstrumentation> {
-        val filtered = getInstrumentations().filter { inst -> !config.isSuppressed(inst.name) }
-        return InstrumentationSorter.sort(filtered) { warning ->
-            Log.w(RumConstants.OTEL_RUM_LOG_TAG, warning)
-        }
-    }
+    internal fun getEnabledInstrumentations(): List<AndroidInstrumentation> =
+        getInstrumentations()
+            .filter { inst -> !config.isSuppressed(inst.name) }
+            .sortedBy { it.order() }
 
     private fun getInstrumentations(): List<AndroidInstrumentation> {
         if (config.shouldDiscoverInstrumentations()) {

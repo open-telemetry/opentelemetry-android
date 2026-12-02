@@ -1,4 +1,4 @@
-public abstract interface class io/opentelemetry/android/instrumentation/AndroidInstrumentation {
+public abstract interface class io/opentelemetry/android/instrumentation/AndroidInstrumentation : io/opentelemetry/android/instrumentation/Ordered {
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
@@ -9,9 +9,7 @@ public abstract interface class io/opentelemetry/android/instrumentation/Instrum
 	public abstract fun getInstrumentationType ()Ljava/lang/Class;
 }
 
-public abstract interface class io/opentelemetry/android/instrumentation/OrderedAndroidInstrumentation : io/opentelemetry/android/instrumentation/AndroidInstrumentation {
-	public fun getInstallAfter ()Ljava/util/Set;
-	public fun getInstallBefore ()Ljava/util/Set;
-	public fun getInstallFirst ()Z
+public abstract interface class io/opentelemetry/android/instrumentation/Ordered {
+	public fun order ()I
 }
 
