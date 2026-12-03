@@ -226,14 +226,14 @@ internal class ComposeInstrumentationTest {
     @Test
     fun feature_flag_defaults_to_false() {
         val instrumentation = ComposeClickInstrumentation()
-        assertThat(instrumentation.featureFlagUseTestTag).isFalse()
+        assertThat(instrumentation.useTestTagAsWidgetName).isFalse()
     }
 
     @Test
     fun feature_flag_can_be_enabled() {
         val instrumentation = ComposeClickInstrumentation()
-        instrumentation.featureFlagUseTestTag = true
-        assertThat(instrumentation.featureFlagUseTestTag).isTrue()
+        instrumentation.useTestTagAsWidgetName = true
+        assertThat(instrumentation.useTestTagAsWidgetName).isTrue()
     }
 
     @Test
@@ -251,7 +251,7 @@ internal class ComposeInstrumentationTest {
         every { application.registerActivityLifecycleCallbacks(any()) } returns Unit
 
         val instrumentation = ComposeClickInstrumentation()
-        instrumentation.featureFlagUseTestTag = true
+        instrumentation.useTestTagAsWidgetName = true
         instrumentation.install(application, openTelemetryRum)
 
         verify {

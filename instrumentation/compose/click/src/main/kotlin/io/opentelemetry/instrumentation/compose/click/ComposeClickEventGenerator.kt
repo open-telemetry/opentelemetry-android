@@ -21,8 +21,9 @@ import kotlin.let
 internal class ComposeClickEventGenerator(
     private val eventLogger: Logger,
     private val composeLayoutNodeUtil: ComposeLayoutNodeUtil = ComposeLayoutNodeUtil(),
-    private val featureFlagUseTestTag: Boolean = false,
-    private val composeTapTargetDetector: ComposeTapTargetDetector = ComposeTapTargetDetector(composeLayoutNodeUtil, featureFlagUseTestTag),
+    private val useTestTagAsWidgetName: Boolean = false,
+    private val composeTapTargetDetector: ComposeTapTargetDetector =
+        ComposeTapTargetDetector(composeLayoutNodeUtil, useTestTagAsWidgetName),
 ) {
     private var windowRef: WeakReference<Window>? = null
 

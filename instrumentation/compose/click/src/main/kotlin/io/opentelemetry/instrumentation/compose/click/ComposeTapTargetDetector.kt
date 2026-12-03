@@ -19,9 +19,9 @@ import java.util.LinkedList
 
 internal class ComposeTapTargetDetector(
     private val composeLayoutNodeUtil: ComposeLayoutNodeUtil,
-    featureFlagUseTestTag: Boolean = false,
+    useTestTagAsWidgetName: Boolean = false,
 ) {
-    private val testTagFinder = if (featureFlagUseTestTag) TestTagFinder() else null
+    private val testTagFinder = if (useTestTagAsWidgetName) TestTagFinder() else null
 
     fun nodeToName(node: LayoutNode): String =
         try {

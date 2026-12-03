@@ -28,7 +28,7 @@ class ComposeClickInstrumentation : AndroidInstrumentation {
      *
      * Defaults to `false`.
      */
-    var featureFlagUseTestTag: Boolean = false
+    var useTestTagAsWidgetName: Boolean = false
 
     override fun install(
         context: Context,
@@ -40,7 +40,7 @@ class ComposeClickInstrumentation : AndroidInstrumentation {
                     .toOtelKotlinApi()
                     .loggerProvider
                     .getLogger("io.opentelemetry.android.instrumentation.compose.click"),
-                featureFlagUseTestTag = featureFlagUseTestTag,
+                useTestTagAsWidgetName = useTestTagAsWidgetName,
             )
         val callback = ComposeClickActivityCallback(generator)
         (context as? Application)?.registerActivityLifecycleCallbacks(callback)

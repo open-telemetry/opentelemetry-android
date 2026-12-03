@@ -35,7 +35,7 @@ internal class ComposeTapTargetDetectorTestTagTest {
     @Before
     fun setup() {
         MockKAnnotations.init(this)
-        detector = ComposeTapTargetDetector(composeLayoutNodeUtil, featureFlagUseTestTag = true)
+        detector = ComposeTapTargetDetector(composeLayoutNodeUtil, useTestTagAsWidgetName = true)
     }
 
     @Test

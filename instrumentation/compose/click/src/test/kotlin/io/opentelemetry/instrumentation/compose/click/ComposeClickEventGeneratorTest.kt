@@ -174,7 +174,7 @@ internal class ComposeClickEventGeneratorTest {
                     .loggerProvider
                     .getLogger("io.opentelemetry.android.instrumentation.compose"),
                 composeLayoutNodeUtil,
-                featureFlagUseTestTag = true,
+                useTestTagAsWidgetName = true,
             )
 
         every { window.callback } returns callback
@@ -219,7 +219,7 @@ internal class ComposeClickEventGeneratorTest {
                     .loggerProvider
                     .getLogger("io.opentelemetry.android.instrumentation.compose"),
                 composeLayoutNodeUtil,
-                featureFlagUseTestTag = true,
+                useTestTagAsWidgetName = true,
             )
 
         every { window.callback } returns callback
