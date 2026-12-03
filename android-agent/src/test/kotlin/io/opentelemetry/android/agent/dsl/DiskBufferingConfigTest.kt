@@ -35,10 +35,14 @@ class DiskBufferingConfigTest {
     }
 
     @Test
-    @Suppress("DEPRECATION")
     fun `dsl defaults match the core defaults`() {
-        assertThat(otelConfig.rumConfig.getDiskBufferingConfig())
-            .isEqualTo(DiskBufferingConfig.create(enabled = true))
+        val actual = otelConfig.rumConfig.getDiskBufferingConfig()
+        val coreDefaults = OtelRumConfig().getDiskBufferingConfig()
+
+        assertThat(actual)
+            .usingRecursiveComparison()
+            .ignoringFields("enabled")
+            .isEqualTo(coreDefaults)
     }
 
     @Test
@@ -59,7 +63,6 @@ class DiskBufferingConfigTest {
     }
 
     @Test
-    @Suppress("DEPRECATION")
     fun `applies every option to the rum config`() {
         val bufferDir = File("/tmp/otel-signals")
         otelConfig.diskBuffering {
@@ -73,19 +76,16 @@ class DiskBufferingConfigTest {
             maxCacheFileSize = 2 * 1024
         }
 
-        assertThat(otelConfig.rumConfig.getDiskBufferingConfig())
-            .isEqualTo(
-                DiskBufferingConfig.create(
-                    enabled = true,
-                    maxCacheSize = 5 * 1024 * 1024,
-                    signalsBufferDir = bufferDir,
-                    exportPeriodMillis = 30_000,
-                    maxFileAgeForWriteMillis = 40_000,
-                    minFileAgeForReadMillis = 50_000,
-                    maxFileAgeForReadMillis = 24 * 60 * 60 * 1000,
-                    maxCacheFileSize = 2 * 1024,
-                ),
-            )
+        with(otelConfig.rumConfig.getDiskBufferingConfig()) {
+            assertThat(enabled).isTrue
+            assertThat(maxCacheSize).isEqualTo(5 * 1024 * 1024)
+            assertThat(signalsBufferDir).isEqualTo(bufferDir)
+            assertThat(exportPeriodMillis).isEqualTo(30_000)
+            assertThat(maxFileAgeForWriteMillis).isEqualTo(40_000)
+            assertThat(minFileAgeForReadMillis).isEqualTo(50_000)
+            assertThat(maxFileAgeForReadMillis).isEqualTo(24 * 60 * 60 * 1000)
+            assertThat(maxCacheFileSize).isEqualTo(2 * 1024)
+        }
     }
 
     @Test

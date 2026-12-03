@@ -10,14 +10,27 @@ import io.opentelemetry.android.common.RumConstants.OTEL_RUM_LOG_TAG
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val DEFAULT_MAX_CACHE_SIZE: Int = 10 * 1024 * 1024
+
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val MAX_CACHE_FILE_SIZE: Int = 1024 * 1024
+
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val DEFAULT_MAX_FILE_AGE_FOR_WRITE_MS = 30L
+
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val DEFAULT_MIN_FILE_AGE_FOR_READ_MS = 33L
+
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val DEFAULT_MAX_FILE_AGE_FOR_READ_MS = 18L
+
+@Deprecated("This constant is an implementation detail and will be removed in 2.0.0.")
 const val DEFAULT_EXPORT_PERIOD_S = 10L
 
-@Deprecated("Use the diskBuffering { ... } configuration block in OpenTelemetryRumInitializer.initialize() instead.")
+@Deprecated(
+    "Use the diskBuffering { ... } configuration block in OpenTelemetryRumInitializer.initialize() instead. This class will be removed in 2.0.0.",
+)
 data class DiskBufferingConfig
     @JvmOverloads
     constructor(

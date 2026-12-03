@@ -7,12 +7,7 @@ package io.opentelemetry.android.agent.dsl
 
 import io.opentelemetry.android.agent.dsl.instrumentation.CanBeEnabledAndDisabled
 import io.opentelemetry.android.config.OtelRumConfig
-import io.opentelemetry.android.features.diskbuffering.DEFAULT_MAX_CACHE_SIZE
-import io.opentelemetry.android.features.diskbuffering.DEFAULT_MAX_FILE_AGE_FOR_READ_MS
-import io.opentelemetry.android.features.diskbuffering.DEFAULT_MAX_FILE_AGE_FOR_WRITE_MS
-import io.opentelemetry.android.features.diskbuffering.DEFAULT_MIN_FILE_AGE_FOR_READ_MS
 import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
-import io.opentelemetry.android.features.diskbuffering.MAX_CACHE_FILE_SIZE
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -33,7 +28,7 @@ class DiskBufferingConfigurationSpec internal constructor(
      * This budget is split evenly three ways, so spans, logs, and metrics each get a third of
      * the value set here, regardless of which signals the application actually emits.
      */
-    var maxCacheSize: Int = DEFAULT_MAX_CACHE_SIZE
+    var maxCacheSize: Int = 10 * 1024 * 1024
 
     /**
      * How often buffered telemetry is read back from disk and exported. Must be greater than zero.
@@ -51,24 +46,24 @@ class DiskBufferingConfigurationSpec internal constructor(
      * The maximum age of a file, measured from its creation, during which new telemetry may be
      * appended to it.
      */
-    var maxFileAgeForWrite: Duration = DEFAULT_MAX_FILE_AGE_FOR_WRITE_MS.seconds
+    var maxFileAgeForWrite: Duration = 30.seconds
 
     /**
      * The minimum age of a file, measured from its creation, before its buffered telemetry may be
      * read for export.
      */
-    var minFileAgeForRead: Duration = DEFAULT_MIN_FILE_AGE_FOR_READ_MS.seconds
+    var minFileAgeForRead: Duration = 33.seconds
 
     /**
      * The maximum age of a file, measured from its creation, during which its buffered telemetry
      * may be read for export.
      */
-    var maxFileAgeForRead: Duration = DEFAULT_MAX_FILE_AGE_FOR_READ_MS.hours
+    var maxFileAgeForRead: Duration = 18.hours
 
     /**
      * The maximum size, in bytes, of an individual buffered telemetry file.
      */
-    var maxCacheFileSize: Int = MAX_CACHE_FILE_SIZE
+    var maxCacheFileSize: Int = 1024 * 1024
 
     init {
         applyToRumConfig()
