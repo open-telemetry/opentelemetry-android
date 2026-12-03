@@ -103,7 +103,6 @@ class DiskBufferingConfigTest {
     }
 
     @Test
-    @Suppress("DEPRECATION")
     fun testDefaultFromRumConfig() {
         val diskBufferingConfig = DiskBufferingConfig.create(enabled = true)
         val rumConfig = OtelRumConfig()
