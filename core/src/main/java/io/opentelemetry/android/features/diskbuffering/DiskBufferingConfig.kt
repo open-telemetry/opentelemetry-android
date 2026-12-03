@@ -29,7 +29,8 @@ const val DEFAULT_MAX_FILE_AGE_FOR_READ_MS = 18L
 const val DEFAULT_EXPORT_PERIOD_S = 10L
 
 @Deprecated(
-    "Use the diskBuffering { ... } configuration block in OpenTelemetryRumInitializer.initialize() instead. This class will be removed in 2.0.0.",
+    "Use the diskBuffering { ... } configuration block in OpenTelemetryRumInitializer.initialize() instead. " +
+        "This class will be removed in 2.0.0.",
 )
 data class DiskBufferingConfig
     @JvmOverloads
