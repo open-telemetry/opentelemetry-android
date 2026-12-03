@@ -25,4 +25,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Needed to compile OtelGlobalConfigProvider; consumers already provide Robolectric at test runtime.
     compileOnly(libs.robolectric)
+    testImplementation(libs.robolectric)
 }
