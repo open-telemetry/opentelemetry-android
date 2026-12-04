@@ -217,6 +217,49 @@ internal class HttpUrlReplacementsTest {
     }
 
     @Test
+    fun `idle harvester does not end a replacement span`() {
+        val harvesterReadingResponse = CountDownLatch(1)
+        val allowHarvesterToContinue = CountDownLatch(1)
+        val responseReads = AtomicInteger()
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/harvest")
+        every { connection.requestMethod } returns "GET"
+        every { connection.inputStream } returns ByteArrayInputStream(byteArrayOf())
+        every { connection.getHeaderField("X-Test") } returns "value"
+        every { connection.responseCode } returns 200
+
+        val stream = checkNotNull(HttpUrlReplacements.replacementForInputStream(connection))
+        HttpUrlReplacements.replacementForResponseCode(connection)
+        every { SystemClock.uptimeMillis() } returns 5000L
+        every { connection.responseCode } answers {
+            if (responseReads.getAndIncrement() == 0) {
+                harvesterReadingResponse.countDown()
+                check(allowHarvesterToContinue.await(5, TimeUnit.SECONDS))
+            }
+            200
+        }
+
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val harvest = executor.submit { HttpUrlReplacements.reportIdleConnectionsOlderThan(0) }
+            assertThat(harvesterReadingResponse.await(5, TimeUnit.SECONDS)).isTrue()
+
+            stream.close()
+            HttpUrlReplacements.replacementForHeaderField(connection, "X-Test")
+
+            allowHarvesterToContinue.countDown()
+            harvest.get(5, TimeUnit.SECONDS)
+            assertThat(otelTesting.spans).hasSize(1)
+
+            HttpUrlReplacements.replacementForDisconnect(connection)
+            assertThat(otelTesting.spans).hasSize(2)
+        } finally {
+            allowHarvesterToContinue.countDown()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
     fun `reentrant header read during onEnd does not start a second span`() {
         val instrumentation =
             HttpUrlInstrumentation().apply {
