@@ -81,6 +81,20 @@ class NativeCrashSessionMarkerTest {
     private fun rum(provider: SessionProvider): OpenTelemetryRum = mockk { every { sessionProvider } returns provider }
 
     @Test
+    fun `a cold install retired during preparation cannot publish its seed`() {
+        val capture = NativeCrashCapture(Runnable::run)
+        val first = capture.begin(rum(TestSessions("A")))
+        first.attachStore(FileNativeCrashStore(tempDir), NativeCrashContext("A", null, null, null))
+        val installer = mockk<NativeSignalHandlerInstaller>()
+        every { installer.prepare(any()) } answers {
+            capture.begin(rum(TestSessions("B")))
+            true
+        }
+        assertThat(first.installHandler(installer, "A")).isFalse()
+        verify(exactly = 0) { installer.install(any(), any(), any()) }
+    }
+
+    @Test
     fun `a rotation during the replacement's initial read wins over a stale return value`() {
         val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
         val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
@@ -103,6 +117,23 @@ class NativeCrashSessionMarkerTest {
             observer.seed(SessionProvider { error("session unavailable") })
         }
         verify(exactly = 0) { handler.updateSession(any()) }
+    }
+
+    @Test
+    fun `a failed second read does not erase a known seed or replace a newer successful read`() {
+        val store = FileNativeCrashStore(tempDir)
+        val context = NativeCrashContext(null, null, null, null)
+        val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
+        every { handler.prepare(any()) } returns true
+        every { handler.install(any(), any(), any()) } returns true
+        val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
+        observer.seed(SessionProvider { "B" })
+        observer.attachStore(store, context)
+        assertThat(observer.installHandler(handler, null)).isTrue()
+        verify(exactly = 1) { handler.install(any(), any(), "B") }
+        assertThat(store.readContext()?.sessionId).isEqualTo("B")
+        assertThat(observer.installHandler(handler, "B-newer")).isTrue()
+        verify(exactly = 1) { handler.install(any(), any(), "B-newer") }
     }
 
     @Test

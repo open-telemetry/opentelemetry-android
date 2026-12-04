@@ -113,6 +113,19 @@ static size_t checked_session_property_length(const struct marker_session *sessi
         if (c < '!' || c > '~') {
             return 0;
         }
+        if (c == '\\') {
+            if (length - 1 - i < 6 || session->property[i + 1] != 'u') {
+                return 0;
+            }
+            for (size_t j = i + 2; j < i + 6; ++j) {
+                char hex = session->property[j];
+                if (!(('0' <= hex && hex <= '9') || ('a' <= hex && hex <= 'f') ||
+                      ('A' <= hex && hex <= 'F'))) {
+                    return 0;
+                }
+            }
+            i += 5;
+        }
     }
     return length;
 }

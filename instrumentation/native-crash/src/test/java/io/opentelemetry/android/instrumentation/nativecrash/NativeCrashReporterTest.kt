@@ -83,20 +83,19 @@ class NativeCrashReporterTest {
     }
 
     @Test
-    fun `installs capture before replay without replacing the previous context`() {
+    fun `installs capture before replay without replacing the previous context`() = checkCaptureBeforeReplay(false)
+
+    @Test
+    fun `queued replay leaves the previous crash for the replacement SDK`() = checkCaptureBeforeReplay(true)
+
+    private fun checkCaptureBeforeReplay(restartBeforeReplay: Boolean) {
         val storage = NativeCrashStorage(tempDir)
         val store = storage.currentStore
         val previousStore = FileNativeCrashStore(tempDir)
         writeMarker(signalNumber = 11, timestampNanos = 1_783_598_400_000_000_000L)
         writeContext(crashContext("crashed"))
-        val packageManager = mockk<PackageManager>()
-        val applicationContext = mockk<Context>()
-        val context = mockk<Context>()
-        every { context.applicationContext } returns applicationContext
-        every { applicationContext.packageManager } returns packageManager
-        every { applicationContext.packageName } returns "test.app"
-        every { packageManager.getPackageInfo("test.app", 0) } throws
-            PackageManager.NameNotFoundException()
+        val context = mockk<Context>(relaxed = true)
+        every { context.applicationContext } returns context
         var queuedTask: Runnable? = null
         var queuedReplay: Runnable? = null
         var storeCreated = false
@@ -121,7 +120,8 @@ class NativeCrashReporterTest {
                 },
             )
 
-        instrumentation.install(context, fakeRum())
+        val firstRum = fakeRum()
+        instrumentation.install(context, firstRum)
 
         assertThat(storeCreated).isFalse()
         assertThat(signalHandlerInstalled).isFalse()
@@ -132,6 +132,14 @@ class NativeCrashReporterTest {
 
         assertThat(storeCreated).isTrue()
         assertThat(signalHandlerInstalled).isTrue()
+        if (restartBeforeReplay) {
+            instrumentation.uninstall(context, firstRum)
+            queuedReplay!!.run()
+            assertThat(previousStore.readCrashRecord()).isNotNull()
+            assertThat(otelTesting.logRecords).isEmpty()
+            instrumentation.install(context, fakeRum())
+            queuedTask!!.run()
+        }
         queuedReplay!!.run()
         assertThat(
             otelTesting.logRecords
@@ -180,7 +188,7 @@ class NativeCrashReporterTest {
         verify {
             Log.w(
                 any<String>(),
-                "Native crash signal handler disabled because crash context could not be persisted",
+                "Could not persist the initial native crash context",
             )
         }
     }

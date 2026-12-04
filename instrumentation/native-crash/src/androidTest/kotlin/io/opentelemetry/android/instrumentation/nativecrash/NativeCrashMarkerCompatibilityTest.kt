@@ -23,7 +23,16 @@ class NativeCrashMarkerCompatibilityTest {
         val store = FileNativeCrashStore(directory)
         val longest = "x".repeat(4096 - "session.id=\n".length)
         System.loadLibrary("otel_android_native_crash")
-        for ((property, expected) in listOf("session.id=$longest\n" to longest, "session.id=a\nb\n" to "", "other=x\n" to "")) {
+        val cases =
+            listOf(
+                "session.id=$longest\n" to longest,
+                "session.id=\\u2603\n" to "\u2603",
+                "session.id=\\uZZZZ\n" to "",
+                "session.id=\\u2\n" to "",
+                "session.id=a\nb\n" to "",
+                "other=x\n" to "",
+            )
+        for ((property, expected) in cases) {
             NativeCrashJni.updateSession(property.toByteArray(Charsets.US_ASCII), false)
             assertThat(NativeCrashTestJni.writeCrashMarker(store.crashRecordPath.path, 6, 1_000_000_000L, true)).isTrue()
             assertThat(store.readCrashRecord()).isEqualTo(NativeCrashRecord(6, Instant.ofEpochSecond(1), expected))

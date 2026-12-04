@@ -78,9 +78,10 @@ class NativeCrashInstrumentation internal constructor(
                     return@execute
                 }
             installCapture(storage.currentStore, applicationContext, openTelemetryRum, observer)
-            replayExecutor.execute {
+            replayExecutor.execute replay@{
+                if (!observer.active) return@replay
                 storage.replayPreviousCrashes { store ->
-                    NativeCrashReporter(store, openTelemetryRum).replayPreviousCrash()
+                    if (observer.active) NativeCrashReporter(store, openTelemetryRum).replayPreviousCrash()
                 }
             }
         }
@@ -103,7 +104,7 @@ class NativeCrashInstrumentation internal constructor(
         if (!store.writeContext(crashContext)) {
             Log.w(
                 RumConstants.OTEL_RUM_LOG_TAG,
-                "Native crash signal handler disabled because crash context could not be persisted",
+                "Could not persist the initial native crash context",
             )
             return
         }
@@ -144,7 +145,7 @@ internal class NativeCrashCapture(
                 observer = next
                 retired
             }
-        previous?.unsubscribe()
+        previous?.let { execute(it::unsubscribe) }
         if (handoff) {
             next.subscribe(rum.sessionProvider)
             next.seed(rum.sessionProvider)
@@ -154,7 +155,7 @@ internal class NativeCrashCapture(
 
     fun end(rum: OpenTelemetryRum) {
         val retired = synchronized(this) { if (rum === owner) retire() else null }
-        retired?.unsubscribe()
+        retired?.let { execute(it::unsubscribe) }
     }
 
     private fun retire(): NativeCrashSessionObserver? {
@@ -242,6 +243,7 @@ internal class NativeCrashSessionObserver(
     @Volatile var active = true
         private set
     private var latestSession: String? = null
+    private var seededSession: String? = null
     private var subscriptionStarted = false
     private var publisher: SessionPublisher? = null
 
@@ -262,7 +264,7 @@ internal class NativeCrashSessionObserver(
                 return
             }
         }
-        removeFrom(provider)
+        executor.execute { removeFrom(provider) }
     }
 
     fun unsubscribe() {
@@ -283,7 +285,10 @@ internal class NativeCrashSessionObserver(
     fun seed(provider: SessionProvider) {
         val id = provider.readCrashSession() ?: return
         synchronized(this) {
-            if (active && latestSession == null) handler?.updateSession(id)
+            if (active && latestSession == null) {
+                seededSession = id
+                handler?.updateSession(id)
+            }
         }
     }
 
@@ -295,7 +300,8 @@ internal class NativeCrashSessionObserver(
         if (!active) return
         this.store = store
         crashContext = context
-        latestSession?.takeIf { it != context.sessionId }?.let(::queueWrite)
+        val known = latestSession ?: seededSession?.takeIf { context.sessionId == null }
+        known?.takeIf { it != context.sessionId }?.let(::queueWrite)
     }
 
     @Synchronized
@@ -307,6 +313,7 @@ internal class NativeCrashSessionObserver(
         store = null
         crashContext = null
         latestSession = null
+        seededSession = null
         return installed
     }
 
@@ -318,7 +325,8 @@ internal class NativeCrashSessionObserver(
         if (!installer.prepare(target.crashRecordPath)) return false
         synchronized(this) {
             if (!active) return false
-            val installed = installer.install(target.crashRecordPath, target.crashSnapshotPath, latestSession ?: initialSession)
+            val id = latestSession ?: initialSession ?: seededSession
+            val installed = installer.install(target.crashRecordPath, target.crashSnapshotPath, id)
             if (installed) handler = installer
             return installed
         }

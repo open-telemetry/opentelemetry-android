@@ -29,7 +29,8 @@ the session was unknown; replay must not substitute the old or restarting sessio
 are escaped as Java properties. If the encoded property exceeds 4096 bytes, it is left empty.
 
 If capture is already running when the SDK restarts in the same process, switching to the new SDK's
-session does not wait for pending file writes. Late notifications from the previous SDK are ignored.
+session does not wait for pending file writes. The new SDK reads its session provider on the calling
+thread during this handoff. Late notifications from the previous SDK are ignored.
 Between shutdown and the next install, the handler records an unknown session.
 
 The versioned binary format used for native frame recovery is documented in
