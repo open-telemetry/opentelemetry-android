@@ -64,4 +64,59 @@ internal class ActiveSpanTest {
         assertFalse(activeSpan.spanInProgress())
         assertEquals(Context.root(), Context.current())
     }
+
+    @Test
+    fun testActiveSpanWithoutMakeCurrentDoesNotAlterCurrentContext() {
+        assertEquals(Context.root(), Context.current())
+        val first = ActiveSpan({ null }, makeCurrent = false)
+        val second = ActiveSpan({ null }, makeCurrent = false)
+
+        val firstSpan =
+            Span.wrap(
+                SpanContext.create(
+                    "12345678901234561234567890123456",
+                    "1234567890123456",
+                    TraceFlags.getDefault(),
+                    TraceState.getDefault(),
+                ),
+            )
+        val secondSpan =
+            Span.wrap(
+                SpanContext.create(
+                    "12345678901234561234567890123457",
+                    "1234567890123457",
+                    TraceFlags.getDefault(),
+                    TraceState.getDefault(),
+                ),
+            )
+        val userSpan =
+            Span.wrap(
+                SpanContext.create(
+                    "12345678901234561234567890123458",
+                    "1234567890123458",
+                    TraceFlags.getDefault(),
+                    TraceState.getDefault(),
+                ),
+            )
+
+        first.startSpan { firstSpan }
+        second.startSpan { secondSpan }
+        assertTrue(first.spanInProgress())
+        assertTrue(second.spanInProgress())
+        assertEquals(Context.root(), Context.current())
+
+        val userScope = userSpan.makeCurrent()
+        assertEquals(userSpan, Span.fromContext(Context.current()))
+
+        first.endActiveSpan()
+        assertFalse(first.spanInProgress())
+        assertEquals(userSpan, Span.fromContext(Context.current()))
+
+        second.endActiveSpan()
+        assertFalse(second.spanInProgress())
+        assertEquals(userSpan, Span.fromContext(Context.current()))
+
+        userScope.close()
+        assertEquals(Context.root(), Context.current())
+    }
 }
