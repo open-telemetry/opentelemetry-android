@@ -25,7 +25,7 @@ session.id=<escaped session ID>
 Replay uses the session in the marker even if the background context write did not finish.
 Older markers have no session field and still use their launch's saved context. An empty field
 means the session was unknown; replay must not substitute another session. IDs are escaped as
-Java properties. If the encoded property exceeds 4096 bytes, it is left empty.
+Java properties. Blank IDs and properties over 4096 bytes are recorded as empty.
 
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.

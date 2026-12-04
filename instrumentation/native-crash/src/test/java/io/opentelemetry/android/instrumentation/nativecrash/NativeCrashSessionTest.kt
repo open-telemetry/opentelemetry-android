@@ -261,6 +261,7 @@ class NativeCrashSessionTest {
         }
         val custom = " \t\\\nsecond=value\r\u2603"
         assertThat(read(custom)).isEqualTo(custom)
+        assertThat(read(" \t")).isEmpty()
         val exact = "x".repeat(4096 - "session.id=\n".length)
         assertThat(read(exact)).isEqualTo(exact)
         assertThat(read(exact + "x")).isEmpty()

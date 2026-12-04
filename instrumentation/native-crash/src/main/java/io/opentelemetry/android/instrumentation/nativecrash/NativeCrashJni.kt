@@ -25,7 +25,7 @@ private val unknownSessionProperty = (SESSION_PREFIX + "\n").toByteArray(Charset
 // Custom providers can return multiline or non-ASCII IDs. Bound the signal handler's write
 // without truncating an ID and accidentally attributing a crash to a different session.
 internal fun sessionMarkerProperty(id: String?): ByteArray {
-    if (id.isNullOrEmpty() || id.length > MAX_PROPERTY_BYTES - SESSION_PREFIX.length - 1) return unknownSessionProperty
+    if (id == null || id.length > MAX_PROPERTY_BYTES - SESSION_PREFIX.length - 1 || id.isBlank()) return unknownSessionProperty
     return buildString {
         append(SESSION_PREFIX)
         for (c in id) {
