@@ -64,4 +64,44 @@ internal class ActiveSpanTest {
         assertFalse(activeSpan.spanInProgress())
         assertEquals(Context.root(), Context.current())
     }
+
+    @Test
+    fun testInterleavedOutOfOrderEndRestoresRootContext() {
+        assertEquals(Context.root(), Context.current())
+        val first = ActiveSpan { null }
+        val second = ActiveSpan { null }
+
+        val firstSpan =
+            Span.wrap(
+                SpanContext.create(
+                    "12345678901234561234567890123456",
+                    "1234567890123456",
+                    TraceFlags.getDefault(),
+                    TraceState.getDefault(),
+                ),
+            )
+        val secondSpan =
+            Span.wrap(
+                SpanContext.create(
+                    "12345678901234561234567890123457",
+                    "1234567890123457",
+                    TraceFlags.getDefault(),
+                    TraceState.getDefault(),
+                ),
+            )
+
+        first.startSpan { firstSpan }
+        second.startSpan { secondSpan }
+        assertEquals(secondSpan, Span.fromContext(Context.current()))
+
+        // Ending first while second is still active must keep second current and not later restore first.
+        first.endActiveSpan()
+        assertFalse(first.spanInProgress())
+        assertTrue(second.spanInProgress())
+        assertEquals(secondSpan, Span.fromContext(Context.current()))
+
+        second.endActiveSpan()
+        assertFalse(second.spanInProgress())
+        assertEquals(Context.root(), Context.current())
+    }
 }

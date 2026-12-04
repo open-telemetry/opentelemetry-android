@@ -460,6 +460,40 @@ internal class RumFragmentLifecycleCallbacksTest {
         assertEquals(SpanId.getInvalid(), spans[2].parentSpanId)
     }
 
+    @Test
+    fun distinctFragmentClassesWithSameSimpleNameAreIsolated() {
+        val fragment1 = ContainerA.DetailFragment()
+        val fragment2 = ContainerB.DetailFragment()
+        every { screenNameExtractor.extract(fragment1) } returns "FeatureA"
+        every { screenNameExtractor.extract(fragment2) } returns "FeatureB"
+
+        val callbacks =
+            RumFragmentLifecycleCallbacks(
+                tracer,
+                visibleScreenTracker::previouslyVisibleScreen,
+                screenNameExtractor,
+            )
+        val testHarness = FragmentCallbackTestHarness(callbacks)
+
+        testHarness.runFragmentCreationLifecycle(fragment1)
+        testHarness.runFragmentCreationLifecycle(fragment2)
+
+        val spans = otelTesting.spans
+        assertEquals(2, spans.size)
+        assertEquals("FeatureA", spans[0].attributes.get(stringKey(APP_SCREEN_NAME)))
+        assertEquals("DetailFragment", spans[0].attributes.get(FRAGMENT_NAME_KEY))
+        assertEquals("FeatureB", spans[1].attributes.get(stringKey(APP_SCREEN_NAME)))
+        assertEquals("DetailFragment", spans[1].attributes.get(FRAGMENT_NAME_KEY))
+    }
+
+    private class ContainerA {
+        class DetailFragment : Fragment()
+    }
+
+    private class ContainerB {
+        class DetailFragment : Fragment()
+    }
+
     private fun checkEventExists(
         events: List<EventData>,
         eventName: String,
