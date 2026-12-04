@@ -8,10 +8,8 @@ package io.opentelemetry.android.internal.services.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Log
-import androidx.annotation.RequiresApi
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.internal.services.network.NetworkState.TRANSPORT_CELLULAR
 
@@ -106,14 +104,7 @@ internal class NetworkDetectorImpl(
         }
 
         return try {
-            val networkType =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    getNetworkSubTypePostApi24()
-                } else {
-                    @Suppress("DEPRECATION")
-                    telephonyManager?.networkType
-                }
-            getNetworkTypeName(networkType)
+            getNetworkTypeName(telephonyManager?.dataNetworkType)
         } catch (e: SecurityException) {
             Log.w(
                 RumConstants.OTEL_RUM_LOG_TAG,
@@ -123,8 +114,4 @@ internal class NetworkDetectorImpl(
             null
         }
     }
-
-    @RequiresApi(Build.VERSION_CODES.N)
-    @Suppress("MissingPermission")
-    private fun getNetworkSubTypePostApi24(): Int? = telephonyManager?.dataNetworkType
 }

@@ -110,8 +110,6 @@ ownership. Empty, overlong or invalid UTF-8 basenames and
 overflowing executable ranges are skipped. Enumeration failure clears the entire table. Build IDs
 remain unavailable in this step. A zero count means snapshot capture must be omitted. The caller
 must not modify a published table while it is in use.
-Names reflect the loader's path: on API 23, an APK-embedded library can be reported as `base.apk`
-rather than its library basename. Such a name alone cannot identify a binary for symbolication.
 
 The marker and snapshot use the same signal number and a timestamp from a single `clock_gettime`
 call. The marker is written, synced, and atomically renamed first. The snapshot is then written and

@@ -8,11 +8,7 @@ package io.opentelemetry.android.internal.services.network
 import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import io.opentelemetry.android.common.RumConstants
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -31,7 +27,6 @@ internal class CurrentNetworkProviderImpl(
     private val networkDetector: NetworkDetector,
     private val connectivityManager: ConnectivityManager?,
     private val phoneStatePermissionGrantCheckTrigger: PermissionGrantCheckTrigger = PermissionGrantCheckTrigger.NONE,
-    createNetworkMonitoringRequest: () -> NetworkRequest = ::createNetworkMonitoringRequest,
 ) : CurrentNetworkProvider {
     // Observations run on the callback thread and, after the permission grant, on the caller's
     // thread. Each takes a sequence number before detecting, so a slower, older one cannot
@@ -59,10 +54,10 @@ internal class CurrentNetworkProviderImpl(
     private val listeners: MutableList<NetworkChangeListener> = CopyOnWriteArrayList()
 
     init {
-        startMonitoring(createNetworkMonitoringRequest)
+        startMonitoring()
     }
 
-    private fun startMonitoring(createNetworkMonitoringRequest: () -> NetworkRequest) {
+    private fun startMonitoring() {
         refreshNetworkStatus()
         if (connectivityManager == null) {
             Log.w(
@@ -72,7 +67,7 @@ internal class CurrentNetworkProviderImpl(
             return
         }
         try {
-            registerNetworkCallbacks(connectivityManager, createNetworkMonitoringRequest)
+            registerNetworkCallbacks(connectivityManager)
         } catch (e: Exception) {
             // if this fails, we'll go without network change events.
             Log.w(
@@ -83,22 +78,7 @@ internal class CurrentNetworkProviderImpl(
         }
     }
 
-    private fun registerNetworkCallbacks(
-        connectivityManager: ConnectivityManager,
-        createNetworkMonitoringRequest: () -> NetworkRequest,
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            registerNetworkCallbackApi24(connectivityManager)
-        } else {
-            val networkRequest = createNetworkMonitoringRequest()
-            val callback: NetworkCallback = ConnectionMonitor()
-            connectivityManager.registerNetworkCallback(networkRequest, callback)
-            callbackRef.set(callback)
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.N)
-    private fun registerNetworkCallbackApi24(connectivityManager: ConnectivityManager) {
+    private fun registerNetworkCallbacks(connectivityManager: ConnectivityManager) {
         val callback: NetworkCallback = ConnectionMonitor()
         connectivityManager.registerDefaultNetworkCallback(callback)
         callbackRef.set(callback)
@@ -200,18 +180,4 @@ internal class CurrentNetworkProviderImpl(
         val sequence: Long,
         val network: CurrentNetwork,
     )
-
-    companion object {
-        private fun createNetworkMonitoringRequest(): NetworkRequest {
-            // note: this throws an NPE when running in junit without robolectric, due to Android
-            return NetworkRequest
-                .Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-                .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
-                .build()
-        }
-    }
 }

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.android.instrumentation.nativecrash
 
-import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -87,12 +86,7 @@ class NativeCrashModuleCompatibilityTest {
         val rawAddress = NativeCrashModuleTestJni.functionAddress().toULong()
         val address = if (snapshot.architecture == NativeCrashArchitecture.ARM) rawAddress and 1UL.inv() else rawAddress
         val module = requireNotNull(snapshot.modules.find { address >= it.executableStart && address < it.executableEnd })
-        // API 23 can report the APK container rather than its embedded library path.
-        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.M) {
-            assertThat(module.name).isIn("libotel_android_native_crash.so", "base.apk")
-        } else {
-            assertThat(module.name).isEqualTo("libotel_android_native_crash.so")
-        }
+        assertThat(module.name).isEqualTo("libotel_android_native_crash.so")
         assertThat(NativeCrashSnapshotUnwinder.unwind(snapshot)).containsExactly(
             NativeCrashFrame(module.name, address - module.loadBias, null, NativeCrashFrameOrigin.PROGRAM_COUNTER),
         )

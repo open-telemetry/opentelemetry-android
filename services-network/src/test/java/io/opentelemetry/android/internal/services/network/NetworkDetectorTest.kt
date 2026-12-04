@@ -80,7 +80,7 @@ class NetworkDetectorTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun noNetwork_modern() {
         every { connectivityManager.activeNetwork } returns null
 
@@ -91,7 +91,7 @@ class NetworkDetectorTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun nullSystemService_returnsNoNetwork() {
         every { context.getSystemService(Context.CONNECTIVITY_SERVICE) } returns null
         every { context.getSystemService(Context.TELEPHONY_SERVICE) } returns null
@@ -103,7 +103,7 @@ class NetworkDetectorTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun unknown_modern() {
         every { connectivityManager.getNetworkCapabilities(network) } returns null
         val networkDetector = NetworkDetector.create(context)
@@ -112,7 +112,7 @@ class NetworkDetectorTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun wifi_modern() {
         every { networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) } returns true
         val networkDetector = NetworkDetector.create(context)
@@ -180,29 +180,12 @@ class NetworkDetectorTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun other_modern() {
         every { networkCapabilities.hasTransport(any()) } returns false
         val networkDetector = NetworkDetector.create(context)
         val currentNetwork = networkDetector.detectCurrentNetwork()
         assertThat(currentNetwork).isEqualTo(CurrentNetwork(NetworkState.TRANSPORT_UNKNOWN))
-    }
-
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
-    @Suppress("deprecation")
-    fun subtype_preApi24_withPermission() {
-        every { networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns true
-        every { ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) } returns PackageManager.PERMISSION_GRANTED
-        every { telephonyManager.networkType } returns TelephonyManager.NETWORK_TYPE_UMTS
-        every { telephonyManager.simOperator } returns "jeb"
-        every { telephonyManager.simCountryIso } returns "1"
-
-        val networkDetector = NetworkDetector.create(context)
-        val currentNetwork = networkDetector.detectCurrentNetwork()
-
-        assertThat(currentNetwork.state).isEqualTo(NetworkState.TRANSPORT_CELLULAR)
-        assertThat(currentNetwork.subType).isEqualTo("UMTS")
     }
 
     @Test
@@ -212,23 +195,6 @@ class NetworkDetectorTest {
         every { ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) } returns PackageManager.PERMISSION_GRANTED
         every { telephonyManager.dataNetworkType } throws SecurityException("Permission denied")
         every { telephonyManager.simOperator } throws SecurityException("Permission denied")
-
-        val networkDetector = NetworkDetector.create(context)
-        val currentNetwork = networkDetector.detectCurrentNetwork()
-
-        assertThat(currentNetwork.state).isEqualTo(NetworkState.TRANSPORT_CELLULAR)
-        assertThat(currentNetwork.subType).isNull()
-    }
-
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
-    @Suppress("deprecation")
-    fun subtype_securityException_preApi24() {
-        every { networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns true
-        every { ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) } returns PackageManager.PERMISSION_GRANTED
-        every { telephonyManager.networkType } throws SecurityException("Permission denied")
-        every { telephonyManager.simOperator } returns "gah"
-        every { telephonyManager.simCountryIso } returns "81"
 
         val networkDetector = NetworkDetector.create(context)
         val currentNetwork = networkDetector.detectCurrentNetwork()

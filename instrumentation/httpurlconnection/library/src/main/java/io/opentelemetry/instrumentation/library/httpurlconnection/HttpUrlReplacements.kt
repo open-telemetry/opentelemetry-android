@@ -5,9 +5,7 @@
 
 package io.opentelemetry.instrumentation.library.httpurlconnection
 
-import android.os.Build
 import android.os.SystemClock
-import androidx.annotation.RequiresApi
 import io.opentelemetry.context.Context
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter
 import io.opentelemetry.instrumentation.library.httpurlconnection.internal.HttpUrlConnectionSingletons.instrumenter
@@ -380,10 +378,8 @@ object HttpUrlReplacements {
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
     private fun getContentLengthLong(connection: URLConnection): Long = connection.contentLengthLong
 
-    @RequiresApi(Build.VERSION_CODES.N)
     private fun getHeaderFieldLong(
         connection: URLConnection,
         name: String,
