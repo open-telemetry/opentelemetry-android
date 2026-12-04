@@ -100,7 +100,9 @@ class NativeCrashInstrumentation internal constructor(
         openTelemetryRum: OpenTelemetryRum,
         observer: NativeCrashSessionObserver,
     ) {
-        val crashContext = applicationContext.currentCrashContext(openTelemetryRum)
+        val sessionProvider = openTelemetryRum.sessionProvider
+        val crashContext = applicationContext.currentCrashContext { observer.readSession(sessionProvider) }
+        if (!observer.active) return
         if (!store.writeContext(crashContext)) {
             Log.w(
                 RumConstants.OTEL_RUM_LOG_TAG,
@@ -109,7 +111,6 @@ class NativeCrashInstrumentation internal constructor(
             return
         }
 
-        val sessionProvider = openTelemetryRum.sessionProvider
         observer.attachStore(store, crashContext)
         observer.subscribe(sessionProvider)
 
@@ -146,7 +147,7 @@ internal class NativeCrashCapture(
         previous?.let { execute(it::unsubscribe) }
         if (handoff) {
             next.subscribe(rum.sessionProvider)
-            next.seed(rum.sessionProvider)
+            next.readSession(rum.sessionProvider)
         }
         return next
     }
@@ -223,7 +224,7 @@ internal class NativeCrashSessionObserver(
     @Volatile var active = true
         private set
     private var latestSession: String? = null
-    private var seededSession: String? = null
+    private var callbackVersion = 0L
     private var subscriptionStarted = false
     private var publisher: SessionPublisher? = null
 
@@ -262,12 +263,17 @@ internal class NativeCrashSessionObserver(
         }
     }
 
-    fun seed(provider: SessionProvider) {
-        val id = provider.readCrashSession() ?: return
-        synchronized(this) {
-            if (active && latestSession == null) {
-                seededSession = id
+    fun readSession(provider: SessionProvider): String? {
+        val before =
+            synchronized(this) {
+                if (!active) return null
+                callbackVersion
             }
+        // SessionManager updates the ID before notifying. A callback during the lookup can still be newer.
+        val id = provider.readCrashSession()
+        return synchronized(this) {
+            if (active && before == callbackVersion && !id.isNullOrBlank()) latestSession = id
+            latestSession
         }
     }
 
@@ -279,8 +285,8 @@ internal class NativeCrashSessionObserver(
         if (!active) return
         this.store = store
         crashContext = context
-        val known = latestSession ?: seededSession?.takeIf { context.sessionId == null }
-        known?.takeIf { it != context.sessionId }?.let(::queueWrite)
+        val known = latestSession ?: return
+        if (known.takeIf(String::isNotBlank) != context.sessionId) queueWrite(known)
     }
 
     @Synchronized
@@ -289,7 +295,6 @@ internal class NativeCrashSessionObserver(
         store = null
         crashContext = null
         latestSession = null
-        seededSession = null
         return captureInstalled
     }
 
@@ -310,6 +315,7 @@ internal class NativeCrashSessionObserver(
         previousSession: Session,
     ) {
         if (!active) return
+        callbackVersion++
         latestSession = newSession.id
         queueWrite(newSession.id)
     }
@@ -929,10 +935,10 @@ internal data class NativeCrashContext(
     }
 }
 
-private fun Context.currentCrashContext(openTelemetryRum: OpenTelemetryRum): NativeCrashContext {
+private inline fun Context.currentCrashContext(readSession: () -> String?): NativeCrashContext {
     val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
     return NativeCrashContext(
-        sessionId = openTelemetryRum.sessionProvider.readCrashSession()?.takeIf { it.isNotBlank() },
+        sessionId = readSession()?.takeIf { it.isNotBlank() },
         serviceVersion = packageInfo?.versionName,
         osName = "Android",
         osVersion = Build.VERSION.RELEASE,
