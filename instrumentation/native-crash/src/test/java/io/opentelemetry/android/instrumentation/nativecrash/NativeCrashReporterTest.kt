@@ -643,14 +643,14 @@ class NativeCrashReporterTest {
         val failed = mockk<NativeSignalHandlerInstaller>()
         every { failed.prepare(any()) } returns true
         every { failed.install(any(), any(), any()) } returns false
-        assertThat(observer.installHandler(failed, "initial")).isFalse()
+        assertThat(observer.installHandler(failed)).isFalse()
         observer.onSessionStarted(session("new"), session("initial"))
         verify(exactly = 0) { failed.updateSession(any()) }
         val installed = mockk<NativeSignalHandlerInstaller>()
         every { installed.prepare(any()) } returns true
         every { installed.install(any(), any(), "new") } returns true
         justRun { installed.updateSession(any()) }
-        assertThat(observer.installHandler(installed, "stale")).isTrue()
+        assertThat(observer.installHandler(installed)).isTrue()
         observer.onSessionStarted(session("next"), session("new"))
         verify(exactly = 1) { installed.updateSession("next") }
         assertThat(store.readContext()).isNull()
@@ -748,7 +748,7 @@ class NativeCrashReporterTest {
         }
 
     private class RecordingSessionProvider(
-        private val sessionId: String,
+        private var sessionId: String,
         private val sessionStartedOnRegistration: String? = null,
     ) : SessionProvider,
         SessionPublisher {
@@ -759,13 +759,15 @@ class NativeCrashReporterTest {
         override fun addObserver(observer: SessionObserver) {
             this.observer = observer
             sessionStartedOnRegistration?.let { newSessionId ->
+                val previousId = sessionId
+                sessionId = newSessionId
                 observer.onSessionStarted(
                     object : Session {
                         override val id: String = newSessionId
                         override val startTimestamp: Long = 0
                     },
                     object : Session {
-                        override val id: String = sessionId
+                        override val id: String = previousId
                         override val startTimestamp: Long = 0
                     },
                 )
