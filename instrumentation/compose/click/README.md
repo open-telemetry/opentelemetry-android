@@ -42,3 +42,18 @@ This instrumentation produces the following telemetry:
 ```kotlin
 implementation("io.opentelemetry.android.instrumentation:compose-click:1.9.0-alpha")
 ```
+
+### Configuration
+
+You can enable testTag support by using the setter from the [ComposeClickInstrumentation](src/main/kotlin/io/opentelemetry/instrumentation/compose/click/ComposeClickInstrumentation.kt) instance provided via the [InstrumentationConfigurator](../../android-instrumentation/src/main/java/io/opentelemetry/android/instrumentation/InstrumentationConfigurator.kt):
+
+```kotlin
+@AutoService(InstrumentationConfigurator::class)
+class ComposeClickConfigurator : InstrumentationConfigurator<ComposeClickInstrumentation> {
+    override val instrumentationType = ComposeClickInstrumentation::class.java
+
+    override fun configure(instrumentation: ComposeClickInstrumentation) {
+        instrumentation.useTestTagAsWidgetName = true
+    }
+}
+```
