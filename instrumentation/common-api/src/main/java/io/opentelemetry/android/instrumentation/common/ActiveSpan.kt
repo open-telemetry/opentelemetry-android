@@ -13,9 +13,16 @@ import io.opentelemetry.context.Scope
 class ActiveSpan(
     private val lastVisibleScreen: () -> String?,
 ) {
+    private var makeCurrent: Boolean = true
     private var span: Span? = null
     private var scope: Scope? = null
-    private var activeThread: Thread? = null
+
+    constructor(
+        lastVisibleScreen: () -> String?,
+        makeCurrent: Boolean,
+    ) : this(lastVisibleScreen) {
+        this.makeCurrent = makeCurrent
+    }
 
     fun spanInProgress(): Boolean = span != null
 
@@ -25,39 +32,13 @@ class ActiveSpan(
         if (span != null) {
             return
         }
-        val created = spanCreator()
-        span = created
-        scope = created.makeCurrent()
-        activeThread = Thread.currentThread()
-        threadActiveSpans.get()?.addLast(this)
+        span = spanCreator()
+        if (makeCurrent) {
+            scope = span?.makeCurrent()
+        }
     }
 
     fun endActiveSpan() {
-        val stack = threadActiveSpans.get()
-        if (stack != null && activeThread === Thread.currentThread() && stack.contains(this)) {
-            val above = ArrayDeque<ActiveSpan>()
-            while (stack.isNotEmpty()) {
-                val top = stack.removeLast()
-                top.scope?.close()
-                top.scope = null
-                if (top === this) {
-                    break
-                }
-                above.addLast(top)
-            }
-            span?.end()
-            span = null
-            activeThread = null
-            while (above.isNotEmpty()) {
-                val item = above.removeLast()
-                item.scope = item.span?.makeCurrent()
-                stack.addLast(item)
-            }
-            if (stack.isEmpty()) {
-                threadActiveSpans.remove()
-            }
-            return
-        }
         scope?.let {
             it.close()
             scope = null
@@ -66,7 +47,6 @@ class ActiveSpan(
             it.end()
             span = null
         }
-        activeThread = null
     }
 
     fun addEvent(eventName: String) {
@@ -80,12 +60,5 @@ class ActiveSpan(
                 it.setAttribute(map(APP_SCREEN_PREVIOUS_NAME), previouslyVisibleScreen)
             }
         }
-    }
-
-    private companion object {
-        private val threadActiveSpans: ThreadLocal<ArrayDeque<ActiveSpan>> =
-            object : ThreadLocal<ArrayDeque<ActiveSpan>>() {
-                override fun initialValue(): ArrayDeque<ActiveSpan> = ArrayDeque()
-            }
     }
 }

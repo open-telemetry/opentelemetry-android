@@ -4,6 +4,7 @@ public abstract interface annotation class io/opentelemetry/android/instrumentat
 
 public final class io/opentelemetry/android/instrumentation/common/ActiveSpan {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Z)V
 	public final fun addEvent (Ljava/lang/String;)V
 	public final fun addPreviousScreenAttribute (Ljava/lang/String;)V
 	public final fun endActiveSpan ()V

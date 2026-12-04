@@ -160,7 +160,7 @@ internal class RumFragmentLifecycleCallbacks(
                 fragment.javaClass.simpleName,
                 tracer,
                 screenNameExtractor.extract(fragment),
-                ActiveSpan(lastVisibleScreen),
+                ActiveSpan(lastVisibleScreen, makeCurrent = false),
             )
         }
 }

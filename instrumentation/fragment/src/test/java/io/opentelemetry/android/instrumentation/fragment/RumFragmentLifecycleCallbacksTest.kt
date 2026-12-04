@@ -15,6 +15,7 @@ import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTra
 import io.opentelemetry.android.semconv.AppAttributes.APP_SCREEN_PREVIOUS_NAME_KEY
 import io.opentelemetry.android.semconv.FragmentAttributes.FRAGMENT_NAME_KEY
 import io.opentelemetry.api.common.AttributeKey.stringKey
+import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanId
 import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.context.Context
@@ -458,6 +459,108 @@ internal class RumFragmentLifecycleCallbacksTest {
         assertEquals("Page2", spans[1].attributes.get(stringKey(APP_SCREEN_NAME)))
         assertEquals("laterSpan", spans[2].name)
         assertEquals(SpanId.getInvalid(), spans[2].parentSpanId)
+    }
+
+    @Test
+    fun interleavedFragmentLifecyclesPreserveInterveningUserScopeWhenUserClosesLast() {
+        val initialContext = Context.current()
+
+        val fragment1 = mockk<Fragment>()
+        val fragment2 = mockk<Fragment>()
+        every { screenNameExtractor.extract(fragment1) } returns "Page1"
+        every { screenNameExtractor.extract(fragment2) } returns "Page2"
+
+        val callbacks =
+            RumFragmentLifecycleCallbacks(
+                tracer,
+                visibleScreenTracker::previouslyVisibleScreen,
+                screenNameExtractor,
+            )
+        val context = mockk<android.content.Context>()
+        val fragmentManager = mockk<androidx.fragment.app.FragmentManager>()
+
+        // A.start -> B.start -> userSpan.makeCurrent() -> A.end -> B.end -> userScope.close()
+        callbacks.onFragmentPreAttached(fragmentManager, fragment1, context)
+        callbacks.onFragmentPreAttached(fragmentManager, fragment2, context)
+
+        val userSpan = tracer.spanBuilder("userSpan").startSpan()
+        val userScope = userSpan.makeCurrent()
+        try {
+            assertEquals(userSpan, Span.fromContext(Context.current()))
+
+            callbacks.onFragmentResumed(fragmentManager, fragment1)
+            assertEquals(userSpan, Span.fromContext(Context.current()))
+
+            callbacks.onFragmentResumed(fragmentManager, fragment2)
+            assertEquals(userSpan, Span.fromContext(Context.current()))
+        } finally {
+            userScope.close()
+            userSpan.end()
+        }
+
+        assertEquals(initialContext, Context.current())
+
+        val laterSpan = tracer.spanBuilder("laterSpan").startSpan()
+        try {
+            assertEquals(initialContext, Context.current())
+        } finally {
+            laterSpan.end()
+        }
+
+        val spans = otelTesting.spans
+        assertEquals(4, spans.size)
+        assertEquals("laterSpan", spans[3].name)
+        assertEquals(SpanId.getInvalid(), spans[3].parentSpanId)
+    }
+
+    @Test
+    fun interleavedFragmentLifecyclesPreserveInterveningUserScopeWhenUserClosesFirst() {
+        val initialContext = Context.current()
+
+        val fragment1 = mockk<Fragment>()
+        val fragment2 = mockk<Fragment>()
+        every { screenNameExtractor.extract(fragment1) } returns "Page1"
+        every { screenNameExtractor.extract(fragment2) } returns "Page2"
+
+        val callbacks =
+            RumFragmentLifecycleCallbacks(
+                tracer,
+                visibleScreenTracker::previouslyVisibleScreen,
+                screenNameExtractor,
+            )
+        val context = mockk<android.content.Context>()
+        val fragmentManager = mockk<androidx.fragment.app.FragmentManager>()
+
+        // A.start -> B.start -> userSpan.makeCurrent() -> A.end -> userScope.close() -> B.end
+        callbacks.onFragmentPreAttached(fragmentManager, fragment1, context)
+        callbacks.onFragmentPreAttached(fragmentManager, fragment2, context)
+
+        val userSpan = tracer.spanBuilder("userSpan").startSpan()
+        val userScope = userSpan.makeCurrent()
+        try {
+            assertEquals(userSpan, Span.fromContext(Context.current()))
+            callbacks.onFragmentResumed(fragmentManager, fragment1)
+            assertEquals(userSpan, Span.fromContext(Context.current()))
+        } finally {
+            userScope.close()
+            userSpan.end()
+        }
+
+        assertEquals(initialContext, Context.current())
+        callbacks.onFragmentResumed(fragmentManager, fragment2)
+        assertEquals(initialContext, Context.current())
+
+        val laterSpan = tracer.spanBuilder("laterSpan").startSpan()
+        try {
+            assertEquals(initialContext, Context.current())
+        } finally {
+            laterSpan.end()
+        }
+
+        val spans = otelTesting.spans
+        assertEquals(4, spans.size)
+        assertEquals("laterSpan", spans[3].name)
+        assertEquals(SpanId.getInvalid(), spans[3].parentSpanId)
     }
 
     @Test
