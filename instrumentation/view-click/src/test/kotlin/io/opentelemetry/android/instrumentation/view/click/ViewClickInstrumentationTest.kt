@@ -33,6 +33,7 @@ import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_TYPE_KEY
 import io.opentelemetry.android.semconv.events.AppScreenClickEvent.Companion.APP_SCREEN_CLICK_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetClickEvent.Companion.APP_WIDGET_CLICK_EVENT_NAME
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.test.common.openTelemetryKotlin
 import io.opentelemetry.api.common.AttributeKey.longKey
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_X
@@ -40,7 +41,6 @@ import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_Y
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_ID
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_NAME
 import io.opentelemetry.kotlin.semconv.IncubatingApi
-import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
@@ -829,10 +829,8 @@ class ViewClickInstrumentationTest {
 
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger =
-                    openTelemetryRule.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
                         .loggerProvider
                         .getLogger("test"),
             )
@@ -896,10 +894,8 @@ class ViewClickInstrumentationTest {
 
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger =
-                    openTelemetryRule.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
                         .loggerProvider
                         .getLogger("test"),
             )
