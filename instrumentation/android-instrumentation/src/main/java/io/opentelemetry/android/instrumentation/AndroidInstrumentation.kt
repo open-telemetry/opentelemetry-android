@@ -23,7 +23,7 @@ import io.opentelemetry.android.OpenTelemetryRum
  * implementations should expose configurable options whenever possible to allow users to customize relevant
  * options depending on the use-case.
  */
-interface AndroidInstrumentation {
+interface AndroidInstrumentation : Ordered {
     /**
      * This is the entry point of the instrumentation, it must be called once per implementation and it should
      * only be called from [OpenTelemetryRum]'s builder once the [OpenTelemetryRum] instance is initialized and ready

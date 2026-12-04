@@ -2,5 +2,6 @@ public final class io/opentelemetry/android/instrumentation/nativecrash/NativeCr
 	public fun <init> ()V
 	public fun getName ()Ljava/lang/String;
 	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public fun order ()I
 }
 

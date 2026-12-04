@@ -22,6 +22,8 @@ class SessionInstrumentation : AndroidInstrumentation {
 
     override val name: String = "session"
 
+    override fun order(): Int = -2
+
     override fun install(
         context: Context,
         openTelemetryRum: OpenTelemetryRum,

@@ -21,19 +21,25 @@ import org.junit.jupiter.api.fail
 
 class SdkPreconfiguredRumBuilderTest {
     @Test
-    fun `session and native crash instrumentations must come first`() {
+    fun `instrumentations are sorted by order while preserving discovery order for ties`() {
         val context = mockk<Context>()
         val sdk = mockk<OpenTelemetrySdk>()
         val config = mockk<OtelRumConfig>()
         val fooInstrumentation = mockk<AndroidInstrumentation>()
+        val barInstrumentation = mockk<AndroidInstrumentation>()
         val sessionInstrumentation = mockk<AndroidInstrumentation>()
         val nativeCrashInstrumentation = mockk<AndroidInstrumentation>()
 
         every { config.shouldDiscoverInstrumentations() } returns false // irrelevant
         every { config.isSuppressed(any()) } returns false
         every { fooInstrumentation.name } returns "foo"
+        every { fooInstrumentation.order() } returns 0
+        every { barInstrumentation.name } returns "bar"
+        every { barInstrumentation.order() } returns 0
         every { sessionInstrumentation.name } returns "session"
+        every { sessionInstrumentation.order() } returns -2
         every { nativeCrashInstrumentation.name } returns "native-crash"
+        every { nativeCrashInstrumentation.order() } returns -1
 
         val sessionProvider =
             object : SessionProvider {
@@ -52,8 +58,9 @@ class SdkPreconfiguredRumBuilderTest {
                 AndroidInstrumentationLoaderImpl(),
             )
         builder.addInstrumentation(fooInstrumentation)
-        builder.addInstrumentation(sessionInstrumentation)
         builder.addInstrumentation(nativeCrashInstrumentation)
+        builder.addInstrumentation(barInstrumentation)
+        builder.addInstrumentation(sessionInstrumentation)
 
         val result = builder.getEnabledInstrumentations()
 
@@ -62,11 +69,12 @@ class SdkPreconfiguredRumBuilderTest {
                 sessionInstrumentation,
                 nativeCrashInstrumentation,
                 fooInstrumentation,
+                barInstrumentation,
             )
     }
 
     @Test
-    fun `native crash instrumentation comes first when session instrumentation is unavailable`() {
+    fun `native crash instrumentation installs first when session is not available`() {
         val context = mockk<Context>()
         val sdk = mockk<OpenTelemetrySdk>()
         val config = mockk<OtelRumConfig>()
@@ -76,7 +84,9 @@ class SdkPreconfiguredRumBuilderTest {
         every { config.shouldDiscoverInstrumentations() } returns false // irrelevant
         every { config.isSuppressed(any()) } returns false
         every { fooInstrumentation.name } returns "foo"
+        every { fooInstrumentation.order() } returns 0
         every { nativeCrashInstrumentation.name } returns "native-crash"
+        every { nativeCrashInstrumentation.order() } returns -1
 
         val sessionProvider = SessionProvider { fail("Should not have been called!") }
         val builder =
