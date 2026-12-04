@@ -25,7 +25,7 @@ class NativeCrashMarkerCompatibilityTest {
         System.loadLibrary("otel_android_native_crash")
         listOf(old, current).forEachIndexed { index, storage ->
             assertThat(storage.currentStore.writeContext(NativeCrashContext("session-$index", "1", "Android", "test"))).isTrue()
-            assertThat(NativeCrashTestJni.writeCrashMarker(storage.currentStore.crashRecordPath.path, 11, 1_000_000_000L)).isTrue()
+            assertThat(NativeCrashTestJni.writeCrashMarker(storage.currentStore.crashRecordPath.path, 11, 1_000_000_000L, false)).isTrue()
         }
         var replayed = 0
         current.replayPreviousCrashes { store ->
@@ -57,6 +57,7 @@ class NativeCrashMarkerCompatibilityTest {
                 markerPath = store.crashRecordPath.absolutePath,
                 signalNumber = 11,
                 timestampEpochNanos = timestampNanos,
+                takeCurrentSession = false,
             ),
         ).isTrue()
 
@@ -65,6 +66,7 @@ class NativeCrashMarkerCompatibilityTest {
                 NativeCrashRecord(
                     signalNumber = 11,
                     timestamp = Instant.ofEpochSecond(1_783_598_400, 123_456_789),
+                    sessionId = "",
                 ),
             )
     }
@@ -76,5 +78,6 @@ internal object NativeCrashTestJni {
         markerPath: String,
         signalNumber: Int,
         timestampEpochNanos: Long,
+        takeCurrentSession: Boolean,
     ): Boolean
 }

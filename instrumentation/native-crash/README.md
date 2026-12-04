@@ -19,9 +19,14 @@ The native handler writes the marker as UTF-8 text with a trailing newline:
 ```properties
 signal.number=<positive integer>
 timestamp.epoch_nanos=<positive integer>
+session.id=<escaped session ID>
 ```
 
-The native writer and Kotlin reader must keep these keys and value formats in sync.
+The marker captures the most recent session ID delivered to the instrumentation. Replay uses
+that ID even if the background context write did not finish. A marker from an older release has
+no session field and still uses its launch's saved context. A new marker's empty field means
+the session was unknown; replay must not substitute the old or restarting session. Custom IDs
+are escaped as Java properties. If the encoded property exceeds 4096 bytes, it is left empty.
 
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.

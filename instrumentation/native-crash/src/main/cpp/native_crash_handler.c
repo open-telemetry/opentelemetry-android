@@ -13,6 +13,7 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/syscall.h>
 #include <time.h>
@@ -23,6 +24,7 @@
 #define SIGNAL_COUNT 7
 #define TEMPORARY_SUFFIX ".tmp"
 #define MARKER_BUFFER_SIZE 128
+#define MAX_SESSION_PROPERTY_BYTES 4096
 #define NANOS_PER_SECOND UINT64_C(1000000000)
 #define ALTERNATE_STACK_SIZE (SIGSTKSZ * 2)
 
@@ -49,6 +51,47 @@ static pthread_mutex_t install_mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool handlers_installed = false;
 static bool alternate_signal_stack_installed = false;
 static atomic_flag handling_signal = ATOMIC_FLAG_INIT;
+
+// Ordinary threads prepare the entire property before publishing it. Exchanging the
+// pointer transfers exclusive ownership, including when a signal interrupts a publisher.
+struct marker_session {
+    size_t length;
+    char property[];
+};
+
+_Static_assert(ATOMIC_POINTER_LOCK_FREE == 2, "Crash session handoff must be lock-free");
+static _Atomic(struct marker_session *) current_marker_session;
+
+static struct marker_session *copy_session_property(JNIEnv *env, jbyteArray property) {
+    if (property == NULL) {
+        return NULL;
+    }
+    jsize length = (*env)->GetArrayLength(env, property);
+    if (length <= 0 || length > MAX_SESSION_PROPERTY_BYTES) {
+        return NULL;
+    }
+    struct marker_session *session = malloc(sizeof(*session) + (size_t) length);
+    if (session != NULL) {
+        session->length = (size_t) length;
+        (*env)->GetByteArrayRegion(env, property, 0, length, (jbyte *) session->property);
+        if ((*env)->ExceptionCheck(env)) {
+            // This optional copy failed. Publish unknown without interrupting delivery to other observers.
+            (*env)->ExceptionClear(env);
+            free(session);
+            return NULL;
+        }
+    }
+    return session;
+}
+
+// Only called outside signal handling.
+static void publish_marker_session(struct marker_session *session) {
+    free(atomic_exchange_explicit(&current_marker_session, session, memory_order_acq_rel));
+}
+
+static struct marker_session *take_marker_session(void) {
+    return atomic_exchange_explicit(&current_marker_session, NULL, memory_order_acq_rel);
+}
 
 struct snapshot_capture_state {
     atomic_bool ready;
@@ -124,7 +167,8 @@ static bool write_crash_marker_at(
     const char *record_path,
     const char *temporary_record_path,
     int signal_number,
-    uint64_t timestamp_epoch_nanos) {
+    uint64_t timestamp_epoch_nanos,
+    const struct marker_session *session) {
     char marker[MARKER_BUFFER_SIZE];
     size_t marker_length = 0;
     static const char signal_key[] = "signal.number=";
@@ -149,7 +193,11 @@ static bool write_crash_marker_at(
         return false;
     }
 
-    bool complete = write_all(file_descriptor, marker, marker_length) && fsync(file_descriptor) == 0;
+    static const char unknown_session[] = "session.id=\n";
+    bool complete = write_all(file_descriptor, marker, marker_length) &&
+        write_all(file_descriptor, session != NULL ? session->property : unknown_session,
+                  session != NULL ? session->length : sizeof(unknown_session) - 1) &&
+        fsync(file_descriptor) == 0;
     if (close(file_descriptor) != 0) {
         complete = false;
     }
@@ -161,6 +209,9 @@ static bool write_crash_marker_at(
 }
 
 static void write_crash_marker(int signal_number) {
+    // Only the first fatal signal reaches here. Keep its snapshot until process exit;
+    // freeing it in the handler, or reading a pointer that a publisher can free, is unsafe.
+    struct marker_session *session = take_marker_session();
     // Snapshot capture must reuse this timestamp; see SNAPSHOT_FORMAT.md.
     struct timespec crash_time;
     if (clock_gettime(CLOCK_REALTIME, &crash_time) != 0 || crash_time.tv_sec < 0 ||
@@ -177,7 +228,7 @@ static void write_crash_marker(int signal_number) {
         crash_record_path,
         temporary_crash_record_path,
         signal_number,
-        seconds * NANOS_PER_SECOND + nanoseconds);
+        seconds * NANOS_PER_SECOND + nanoseconds, session);
 }
 
 static void rollback_installed_handlers(void) {
@@ -409,7 +460,7 @@ static bool prepare_snapshot_and_install(
 
 static bool install_for_path(
     const char *path, size_t path_length,
-    const char *snapshot_path, size_t snapshot_path_length) {
+    const char *snapshot_path, size_t snapshot_path_length, struct marker_session *seed) {
     pthread_mutex_lock(&install_mutex);
     bool installed;
     if (handlers_installed) {
@@ -417,6 +468,8 @@ static bool install_for_path(
             (!atomic_load_explicit(&snapshot_capture.ready, memory_order_acquire) ||
                 (snapshot_path != NULL && strcmp(snapshot_capture.path, snapshot_path) == 0));
     } else {
+        publish_marker_session(seed);
+        seed = NULL;
         installed =
             build_crash_record_paths(
                 path,
@@ -429,17 +482,22 @@ static bool install_for_path(
                 &snapshot_capture, snapshot_path, snapshot_path_length, dl_iterate_phdr,
                 install_handlers);
         handlers_installed = installed;
+        if (!installed) {
+            publish_marker_session(NULL);
+        }
     }
     pthread_mutex_unlock(&install_mutex);
+    free(seed);
     return installed;
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_installForPaths(
+Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_installWithSession(
     JNIEnv *environment,
     jclass native_crash_jni,
     jstring marker_path,
-    jstring snapshot_path) {
+    jstring snapshot_path,
+    jbyteArray session_property) {
     (void) native_crash_jni;
     if (marker_path == NULL) {
         return JNI_FALSE;
@@ -465,14 +523,24 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_install
             return JNI_FALSE;
         }
     }
-    bool installed =
-        install_for_path(path, (size_t) path_length, snapshot, (size_t) snapshot_length);
+    struct marker_session *seed = copy_session_property(environment, session_property);
+    bool installed = install_for_path(
+        path, (size_t) path_length, snapshot, (size_t) snapshot_length, seed);
 
     if (snapshot != NULL) {
         (*environment)->ReleaseStringUTFChars(environment, snapshot_path, snapshot);
     }
     (*environment)->ReleaseStringUTFChars(environment, marker_path, path);
     return installed ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_updateSession(
+    JNIEnv *environment, jclass native_crash_jni, jbyteArray session_property, jboolean verify_binding_only) {
+    (void) native_crash_jni;
+    if (!verify_binding_only) {
+        publish_marker_session(copy_session_property(environment, session_property));
+    }
 }
 
 #ifdef OTEL_NATIVE_CRASH_TESTING
@@ -587,7 +655,8 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashTestJni_wri
     jclass native_crash_test_jni,
     jstring marker_path,
     jint signal_number,
-    jlong timestamp_epoch_nanos) {
+    jlong timestamp_epoch_nanos,
+    jboolean take_current_session) {
     (void) native_crash_test_jni;
     if (marker_path == NULL || signal_number <= 0 || timestamp_epoch_nanos <= 0) {
         return JNI_FALSE;
@@ -605,6 +674,7 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashTestJni_wri
 
     char test_crash_record_path[PATH_MAX];
     char test_temporary_crash_record_path[PATH_MAX];
+    struct marker_session *session = take_current_session ? take_marker_session() : NULL;
     bool written =
         build_crash_record_paths(
             path,
@@ -617,7 +687,8 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashTestJni_wri
             test_crash_record_path,
             test_temporary_crash_record_path,
             (int) signal_number,
-            (uint64_t) timestamp_epoch_nanos);
+            (uint64_t) timestamp_epoch_nanos, session);
+    free(session); // Test-only JNI call, not a signal handler.
 
     (*environment)->ReleaseStringUTFChars(environment, marker_path, path);
     return written ? JNI_TRUE : JNI_FALSE;
