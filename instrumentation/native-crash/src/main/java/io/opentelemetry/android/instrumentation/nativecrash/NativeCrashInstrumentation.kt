@@ -325,7 +325,7 @@ internal class NativeCrashSessionObserver(
         if (!installer.prepare(target.crashRecordPath)) return false
         synchronized(this) {
             if (!active) return false
-            val id = latestSession ?: initialSession ?: seededSession
+            val id = latestSession ?: initialSession ?: crashContext?.sessionId ?: seededSession
             val installed = installer.install(target.crashRecordPath, target.crashSnapshotPath, id)
             if (installed) handler = installer
             return installed

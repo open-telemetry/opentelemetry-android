@@ -150,6 +150,20 @@ class NativeCrashSessionTest {
     }
 
     @Test
+    fun `a failed final read uses the latest context read on cold install and restart`() {
+        val handler = mockk<NativeSignalHandlerInstaller>()
+        every { handler.prepare(any()) } returns true
+        every { handler.install(any(), any(), any()) } returns true
+        for (early in listOf(null, "early")) {
+            val observer = NativeCrashSessionObserver(executor = Runnable::run)
+            early?.let { observer.seed(SessionProvider { it }) }
+            observer.attachStore(FileNativeCrashStore(tempDir), NativeCrashContext("fresh", null, null, null))
+            assertThat(observer.installHandler(handler, null)).isTrue()
+        }
+        verify(exactly = 2) { handler.install(any(), any(), "fresh") }
+    }
+
+    @Test
     fun `a cold install retired during preparation cannot install the handler`() {
         val capture = NativeCrashCapture(Runnable::run)
         val first = capture.begin(rum(TestSessions("A")))
