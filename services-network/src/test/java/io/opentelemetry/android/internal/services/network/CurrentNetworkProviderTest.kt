@@ -8,7 +8,6 @@ package io.opentelemetry.android.internal.services.network
 import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
 import android.net.Network
-import android.net.NetworkRequest
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.Runs
@@ -48,7 +47,6 @@ internal class CurrentNetworkProviderTest {
 
     @Test
     fun `verify current network provider`() {
-        val networkRequest: NetworkRequest = mockk()
         val networkDetector: NetworkDetector = mockk()
         val connectivityManager: ConnectivityManager = mockk()
         every { networkDetector.detectCurrentNetwork() } returns wifi andThen cellular
@@ -59,7 +57,7 @@ internal class CurrentNetworkProviderTest {
             CurrentNetworkProviderImpl(
                 networkDetector,
                 connectivityManager,
-            ) { networkRequest }
+            )
 
         assertThat(currentNetworkProvider.currentNetwork).isEqualTo(wifi)
         verify(exactly = 0) {
@@ -96,7 +94,6 @@ internal class CurrentNetworkProviderTest {
 
     @Test
     fun `remove network change listener`() {
-        val networkRequest: NetworkRequest = mockk()
         val networkDetector: NetworkDetector = mockk()
         val connectivityManager: ConnectivityManager = mockk()
         every { networkDetector.detectCurrentNetwork() } returns wifi andThen cellular
@@ -107,7 +104,7 @@ internal class CurrentNetworkProviderTest {
             CurrentNetworkProviderImpl(
                 networkDetector,
                 connectivityManager,
-            ) { networkRequest }
+            )
 
         val monitorSlot = slot<NetworkCallback>()
         verify {
@@ -138,7 +135,6 @@ internal class CurrentNetworkProviderTest {
     fun `network detector exception on callback registration`() {
         val networkDetector: NetworkDetector = mockk()
         val connectivityManager: ConnectivityManager = mockk()
-        val networkRequest: NetworkRequest = mockk()
 
         every { networkDetector.detectCurrentNetwork() } returns wifi
         every { connectivityManager.registerDefaultNetworkCallback(any()) }.throws(
@@ -148,7 +144,7 @@ internal class CurrentNetworkProviderTest {
         )
 
         val currentNetworkProvider =
-            CurrentNetworkProviderImpl(networkDetector, connectivityManager) { networkRequest }
+            CurrentNetworkProviderImpl(networkDetector, connectivityManager)
         assertThat(currentNetworkProvider.refreshNetworkStatus()).isEqualTo(wifi)
     }
 
@@ -156,7 +152,6 @@ internal class CurrentNetworkProviderTest {
     fun `should not fail on immediate ConnectionManager call`() {
         val networkDetector: NetworkDetector = mockk()
         val connectivityManager: ConnectivityManager = mockk()
-        val networkRequest: NetworkRequest = mockk()
 
         every { connectivityManager.registerDefaultNetworkCallback(any<NetworkCallback>()) }
             .answers { a ->
@@ -167,17 +162,16 @@ internal class CurrentNetworkProviderTest {
             }
 
         val networkProvider =
-            CurrentNetworkProviderImpl(networkDetector, connectivityManager) { networkRequest }
+            CurrentNetworkProviderImpl(networkDetector, connectivityManager)
         assertThat(networkProvider.refreshNetworkStatus()).isEqualTo(UNKNOWN_NETWORK)
     }
 
     @Test
     fun `null connectivity manager handled gracefully`() {
         val networkDetector: NetworkDetector = mockk()
-        val networkRequest: NetworkRequest = mockk()
         every { networkDetector.detectCurrentNetwork() } returns wifi
 
-        val provider = CurrentNetworkProviderImpl(networkDetector, null) { networkRequest }
+        val provider = CurrentNetworkProviderImpl(networkDetector, null)
 
         assertThat(provider.currentNetwork).isEqualTo(wifi)
         provider.close()
@@ -185,7 +179,6 @@ internal class CurrentNetworkProviderTest {
 
     @Test
     fun `unregister callback exception is suppressed, listeners are cleared, and second close does not retry`() {
-        val networkRequest: NetworkRequest = mockk()
         val networkDetector: NetworkDetector = mockk()
         val connectivityManager: ConnectivityManager = mockk()
         every { networkDetector.detectCurrentNetwork() } returns wifi
@@ -197,7 +190,7 @@ internal class CurrentNetworkProviderTest {
             CurrentNetworkProviderImpl(
                 networkDetector,
                 connectivityManager,
-            ) { networkRequest }
+            )
 
         val monitorSlot = slot<NetworkCallback>()
         verify(exactly = 1) {

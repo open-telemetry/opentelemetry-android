@@ -6,12 +6,10 @@
 package io.opentelemetry.android.instrumentation.slowrendering
 
 import android.app.Activity
-import android.os.Build
 import android.view.FrameMetrics
 import android.view.Window
 import android.view.Window.OnFrameMetricsAvailableListener
 import androidx.annotation.GuardedBy
-import androidx.annotation.RequiresApi
 import java.util.concurrent.TimeUnit
 
 private val NANOS_PER_MS = TimeUnit.MILLISECONDS.toNanos(1).toInt()
@@ -19,7 +17,6 @@ private val NANOS_PER_MS = TimeUnit.MILLISECONDS.toNanos(1).toInt()
 // rounding value adds half a millisecond, for rounding to nearest ms
 private val NANOS_ROUNDING_VALUE: Int = NANOS_PER_MS / 2
 
-@RequiresApi(api = Build.VERSION_CODES.N)
 internal class PerActivityListener(
     private val activityName: String,
 ) : OnFrameMetricsAvailableListener {

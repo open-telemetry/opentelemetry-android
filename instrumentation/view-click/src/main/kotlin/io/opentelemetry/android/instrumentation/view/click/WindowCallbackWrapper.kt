@@ -35,7 +35,6 @@ internal class WindowCallbackWrapper(
         callback.onPointerCaptureChanged(hasCapture)
     }
 
-    @RequiresApi(api = VERSION_CODES.N)
     override fun onProvideKeyboardShortcuts(
         data: List<KeyboardShortcutGroup?>?,
         menu: Menu?,

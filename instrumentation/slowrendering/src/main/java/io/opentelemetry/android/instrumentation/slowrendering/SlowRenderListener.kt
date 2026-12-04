@@ -6,13 +6,11 @@
 package io.opentelemetry.android.instrumentation.slowrendering
 
 import android.app.Activity
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.GuardedBy
-import androidx.annotation.RequiresApi
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.internal.services.visiblescreen.activities.DefaultingActivityLifecycleCallbacks
 import java.time.Duration
@@ -21,7 +19,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-@RequiresApi(api = Build.VERSION_CODES.N)
 internal class SlowRenderListener(
     private val jankReporter: JankReporter,
     private val executorService: ScheduledExecutorService,
