@@ -9,10 +9,13 @@ import android.content.Context
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 
 /**
  * An Android instrumentation module that installs and manages [ScreenOrientationDetector].
  */
+@OptIn(ExperimentalApi::class)
 @AutoService(AndroidInstrumentation::class)
 class ScreenOrientationInstrumentation : AndroidInstrumentation {
     private var detector: ScreenOrientationDetector? = null
@@ -22,10 +25,9 @@ class ScreenOrientationInstrumentation : AndroidInstrumentation {
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val logger =
-            openTelemetryRum.openTelemetry
-                .logsBridge
-                .loggerBuilder("io.opentelemetry.$name")
-                .build()
+            openTelemetryRum.openTelemetryKotlin
+                .loggerProvider
+                .getLogger("io.opentelemetry.$name")
         val applicationContext = context.applicationContext
         detector = ScreenOrientationDetector(applicationContext, logger)
         applicationContext.registerComponentCallbacks(detector)

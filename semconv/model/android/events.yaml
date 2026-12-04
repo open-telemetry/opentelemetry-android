@@ -3,6 +3,9 @@ groups:
     type: event
     name: app.navigation.complete
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a completed navigation to a destination of an application.
     attributes:
@@ -12,6 +15,9 @@ groups:
     type: event
     name: app.screen.longpress
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a long press on the screen of an application.
     attributes:
@@ -31,6 +37,9 @@ groups:
     type: event
     name: app.widget.longpress
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a long press on an application widget.
     attributes:
@@ -54,6 +63,9 @@ groups:
     type: event
     name: app.screen.scroll
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a scroll on the screen of an application.
     attributes:
@@ -77,6 +89,9 @@ groups:
     type: event
     name: app.widget.scroll
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a scroll on an application widget.
     attributes:
@@ -104,6 +119,9 @@ groups:
     type: event
     name: app.screen.fling
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a fling on the screen of an application.
     attributes:
@@ -127,6 +145,9 @@ groups:
     type: event
     name: app.widget.fling
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a fling on an application widget.
     attributes:
@@ -160,6 +181,9 @@ groups:
     type: event
     name: device.power_save_mode.change
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that Android power save mode changed.
     attributes:
@@ -169,6 +193,9 @@ groups:
     type: event
     name: device.screen_orientation
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that the Android screen orientation changed.
     attributes:

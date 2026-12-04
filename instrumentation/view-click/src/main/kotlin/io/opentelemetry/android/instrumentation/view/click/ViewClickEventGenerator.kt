@@ -20,19 +20,17 @@ import io.opentelemetry.android.semconv.events.AppScreenScrollEvent
 import io.opentelemetry.android.semconv.events.AppWidgetFlingEvent
 import io.opentelemetry.android.semconv.events.AppWidgetLongpressEvent
 import io.opentelemetry.android.semconv.events.AppWidgetScrollEvent
-import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.events.AppScreenClickEvent
 import io.opentelemetry.kotlin.semconv.events.AppWidgetClickEvent
 import java.lang.ref.WeakReference
 import java.util.LinkedList
-import io.opentelemetry.kotlin.logging.Logger as KotlinLogger
 
 @OptIn(IncubatingApi::class)
 internal class ViewClickEventGenerator(
     private val eventLogger: Logger,
-    private val clickEventLogger: KotlinLogger,
 ) {
     @Volatile
     var isActive: Boolean = true
@@ -182,7 +180,7 @@ internal class ViewClickEventGenerator(
         AppScreenClickEvent(
             appScreenCoordinateX = motionEvent.x.toLong(),
             appScreenCoordinateY = motionEvent.y.toLong(),
-        ).emit(clickEventLogger) {
+        ).emit(eventLogger) {
             setPointerAttributes(gesture, clicks)
         }
     }
@@ -197,7 +195,7 @@ internal class ViewClickEventGenerator(
             appScreenCoordinateY = view.y.toLong(),
             appWidgetId = view.id.toString(),
             appWidgetName = viewToName(view),
-        ).emit(clickEventLogger) {
+        ).emit(eventLogger) {
             setPointerAttributes(gesture, clicks)
         }
     }

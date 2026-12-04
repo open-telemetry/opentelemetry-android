@@ -3,13 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.instrumentation.compose.navigation
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.test.common.openTelemetryKotlin
 import io.opentelemetry.api.common.AttributeKey.stringKey
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
@@ -31,9 +36,9 @@ class NavigationEmitterTest {
         openTelemetryRule = OpenTelemetryRule.create()
         navigationEmitter =
             NavigationEmitter(
-                openTelemetryRule.openTelemetry.logsBridge
-                    .loggerBuilder(INSTRUMENTATION_SCOPE_NAME)
-                    .build(),
+                openTelemetryRule.openTelemetryKotlin
+                    .loggerProvider
+                    .getLogger(INSTRUMENTATION_SCOPE_NAME),
             )
     }
 
@@ -55,6 +60,7 @@ class NavigationEmitterTest {
         val rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
+                every { clock } returns Clock.getDefault()
             }
 
         NavigationEmitter(rum).onNavigation("home")

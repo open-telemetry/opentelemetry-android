@@ -15,17 +15,19 @@ import io.opentelemetry.android.instrumentation.startup.InitializationEventNames
 import io.opentelemetry.android.instrumentation.startup.InitializationEventNames.INIT_EVENT_SPAN_EXPORTER
 import io.opentelemetry.android.instrumentation.startup.InitializationEventNames.INIT_EVENT_STARTED
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.semconv.SpanAttributes.SPAN_EXPORTER_KEY
-import io.opentelemetry.api.OpenTelemetry
-import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.common.Value
-import io.opentelemetry.api.logs.Logger
+import io.opentelemetry.android.semconv.SpanAttributes.SPAN_EXPORTER
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.OpenTelemetry
+import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Supplier
 
+@OptIn(ExperimentalApi::class)
 @AutoService(InitializationEvents::class)
 class SdkInitializationEvents(
     private val clock: Supplier<Instant> = Supplier { Instant.now() },
@@ -62,13 +64,14 @@ class SdkInitializationEvents(
     }
 
     override fun spanExporterInitialized(spanExporter: SpanExporter) {
-        val attributes =
-            Attributes.of(SPAN_EXPORTER_KEY, spanExporter.toString())
-        addEvent(INIT_EVENT_SPAN_EXPORTER, attr = attributes)
+        val exporterName = spanExporter.toString()
+        addEvent(INIT_EVENT_SPAN_EXPORTER) {
+            setStringAttribute(SPAN_EXPORTER, exporterName)
+        }
     }
 
     internal fun finish(openTelemetry: OpenTelemetry) {
-        val logger = openTelemetry.logsBridge.loggerBuilder("otel.initialization.events").build()
+        val logger = openTelemetry.loggerProvider.getLogger("otel.initialization.events")
         eventLogger.set(logger)
         logger.emitInitEvents()
     }
@@ -80,15 +83,11 @@ class SdkInitializationEvents(
     }
 
     private fun Event.emit(logger: Logger) {
-        val eventBuilder = logger.logRecordBuilder()
-        eventBuilder
-            .setEventName(name)
-            .setTimestamp(timestamp)
-            .apply {
-                if (attributes != null) {
-                    setAllAttributes(attributes)
-                }
-            }.emit()
+        logger.emit(
+            eventName = name,
+            timestamp = TimeUnit.SECONDS.toNanos(timestamp.epochSecond) + timestamp.nano,
+            attributes = attributes,
+        )
     }
 
     /**
@@ -97,7 +96,7 @@ class SdkInitializationEvents(
      */
     private fun addEvent(
         name: String,
-        attr: Attributes? = null,
+        attr: (AttributesMutator.() -> Unit)? = null,
     ) {
         events.add(Event(clock.get(), name, attr))
         eventLogger.get()?.emitInitEvents()
@@ -106,7 +105,6 @@ class SdkInitializationEvents(
     private data class Event(
         val timestamp: Instant,
         val name: String,
-        val attributes: Attributes?,
-        val body: Value<*>? = null,
+        val attributes: (AttributesMutator.() -> Unit)?,
     )
 }

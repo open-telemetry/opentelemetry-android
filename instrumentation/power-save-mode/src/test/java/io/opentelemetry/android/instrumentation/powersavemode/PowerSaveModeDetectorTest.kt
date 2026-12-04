@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.android.instrumentation.powersavemode
 
 import android.content.Context
@@ -12,6 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.opentelemetry.android.semconv.AndroidAttributes.ANDROID_POWER_SAVE_MODE_ENABLED_KEY
 import io.opentelemetry.android.semconv.events.DevicePowerSaveModeChangeEvent.Companion.DEVICE_POWER_SAVE_MODE_CHANGE_EVENT_NAME
+import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -30,10 +34,9 @@ class PowerSaveModeDetectorTest {
     private val intent = Intent(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
 
     private val logger =
-        openTelemetryRule.openTelemetry
-            .logsBridge
-            .loggerBuilder("io.opentelemetry.test")
-            .build()
+        openTelemetryRule.openTelemetryKotlin
+            .loggerProvider
+            .getLogger("io.opentelemetry.test")
 
     private lateinit var detector: PowerSaveModeDetector
 

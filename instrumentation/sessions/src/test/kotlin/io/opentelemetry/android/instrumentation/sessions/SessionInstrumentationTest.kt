@@ -16,6 +16,7 @@ import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.android.session.SessionPublisher
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -40,6 +41,7 @@ class SessionInstrumentationTest {
     @BeforeEach
     fun setup() {
         every { rum.openTelemetry } returns otelTesting.openTelemetry
+        every { rum.clock } returns Clock.getDefault()
         every { rum.sessionProvider } returns publisher
         every { publisher.addObserver(capture(observers)) } just Runs
         every { publisher.removeObserver(any()) } just Runs

@@ -30,6 +30,7 @@ dependencies {
     implementation(project(":session"))
     implementation(project(":common"))
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":semconv"))
     implementation(libs.opentelemetry.kotlin.compat)
     implementation(libs.opentelemetry.semconv.kotlin)

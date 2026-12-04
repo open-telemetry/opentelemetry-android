@@ -10,7 +10,10 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.internal.initialization.InitializationEvents
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 
+@OptIn(ExperimentalApi::class)
 @AutoService(AndroidInstrumentation::class)
 class StartupInstrumentation : AndroidInstrumentation {
     override val name: String = "startup"
@@ -21,7 +24,7 @@ class StartupInstrumentation : AndroidInstrumentation {
     ) {
         val events = InitializationEvents.get()
         if (events is SdkInitializationEvents) {
-            events.finish(openTelemetryRum.openTelemetry)
+            events.finish(openTelemetryRum.openTelemetryKotlin)
         }
     }
 }
