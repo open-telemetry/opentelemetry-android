@@ -12,7 +12,8 @@ import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.res.Configuration.ORIENTATION_PORTRAIT
 import io.opentelemetry.android.semconv.ScreenAttributes.ScreenOrientationValues
 import io.opentelemetry.android.semconv.events.DeviceScreenOrientationEvent
-import io.opentelemetry.api.logs.Logger
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.logging.Logger
 
 /**
  * Detects and logs screen orientation changes in the Android application.
@@ -24,6 +25,7 @@ import io.opentelemetry.api.logs.Logger
  * @param applicationContext The application context used to access configuration changes.
  * @param logger The [Logger] instance used to record orientation change events.
  */
+@OptIn(ExperimentalApi::class)
 internal class ScreenOrientationDetector(
     applicationContext: Context,
     private val logger: Logger,

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.android.instrumentation.startup
 
 import io.mockk.called
@@ -20,6 +22,8 @@ import io.opentelemetry.android.semconv.SpanAttributes.SPAN_EXPORTER_KEY
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.common.Value
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.logs.LogRecordProcessor
 import io.opentelemetry.sdk.logs.ReadWriteLogRecord
@@ -72,7 +76,7 @@ class SdkInitializationEventsTest {
         verify { listOf(processor) wasNot called }
         verify(exactly = 0) { exporter.export(any()) }
 
-        events.finish(sdk)
+        events.finish(sdk.toOtelKotlinApi())
         events.spanExporterInitialized(exporter)
 
         assertThat(seen).satisfiesExactly(

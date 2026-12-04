@@ -229,6 +229,7 @@ internal class ComposeInstrumentationTest {
         val openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
+                every { clock } returns Clock.getDefault()
             }
         val instrumentation = ComposeClickInstrumentation()
 

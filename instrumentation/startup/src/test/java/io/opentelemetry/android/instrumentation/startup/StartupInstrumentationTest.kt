@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.android.instrumentation.startup
 
 import android.app.Application
@@ -14,6 +16,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.internal.initialization.InitializationEvents
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.junit.jupiter.api.AfterEach
@@ -46,10 +50,12 @@ class StartupInstrumentationTest {
         every { sdkInitializationEvents.finish(any()) } just Runs
         InitializationEvents.set(sdkInitializationEvents)
 
-        instrumentation.install(makeContext(), makeOpenTelemetryRum())
+        val openTelemetryRum = makeOpenTelemetryRum()
+        instrumentation.install(makeContext(), openTelemetryRum)
 
+        val openTelemetryKotlin = openTelemetryRum.openTelemetryKotlin
         verify {
-            sdkInitializationEvents.finish(otelTesting.openTelemetry)
+            sdkInitializationEvents.finish(openTelemetryKotlin)
         }
     }
 
