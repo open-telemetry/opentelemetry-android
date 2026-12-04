@@ -17,6 +17,29 @@ import java.time.Instant
 @RunWith(AndroidJUnit4::class)
 class NativeCrashMarkerCompatibilityTest {
     @Test
+    fun nativeWriterKeepsTheCrashWhenTheSessionPropertyIsInvalid() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(context.cacheDir, "native-crash-session-property").apply { mkdirs() }
+        val store = FileNativeCrashStore(directory)
+        val longest = "x".repeat(4096 - "session.id=\n".length)
+        System.loadLibrary("otel_android_native_crash")
+        val cases =
+            listOf(
+                "session.id=$longest\n" to longest,
+                "session.id=\\u2603\n" to "\u2603",
+                "session.id=\\uZZZZ\n" to "",
+                "session.id=\\u2\n" to "",
+                "session.id=a\nb\n" to "",
+                "other=x\n" to "",
+            )
+        for ((property, expected) in cases) {
+            NativeCrashJni.updateSession(property.toByteArray(Charsets.US_ASCII), false)
+            assertThat(NativeCrashTestJni.writeCrashMarker(store.crashRecordPath.path, 6, 1_000_000_000L, true)).isTrue()
+            assertThat(store.readCrashRecord()).isEqualTo(NativeCrashRecord(6, Instant.ofEpochSecond(1), expected))
+        }
+    }
+
+    @Test
     fun replayLeavesCurrentLaunchNativeMarkerUntouched() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(context.cacheDir, "native-crash-launch-compatibility").apply { deleteRecursively() }
@@ -25,7 +48,7 @@ class NativeCrashMarkerCompatibilityTest {
         System.loadLibrary("otel_android_native_crash")
         listOf(old, current).forEachIndexed { index, storage ->
             assertThat(storage.currentStore.writeContext(NativeCrashContext("session-$index", "1", "Android", "test"))).isTrue()
-            assertThat(NativeCrashTestJni.writeCrashMarker(storage.currentStore.crashRecordPath.path, 11, 1_000_000_000L)).isTrue()
+            assertThat(NativeCrashTestJni.writeCrashMarker(storage.currentStore.crashRecordPath.path, 11, 1_000_000_000L, false)).isTrue()
         }
         var replayed = 0
         current.replayPreviousCrashes { store ->
@@ -57,6 +80,7 @@ class NativeCrashMarkerCompatibilityTest {
                 markerPath = store.crashRecordPath.absolutePath,
                 signalNumber = 11,
                 timestampEpochNanos = timestampNanos,
+                takeCurrentSession = false,
             ),
         ).isTrue()
 
@@ -65,6 +89,7 @@ class NativeCrashMarkerCompatibilityTest {
                 NativeCrashRecord(
                     signalNumber = 11,
                     timestamp = Instant.ofEpochSecond(1_783_598_400, 123_456_789),
+                    sessionId = "",
                 ),
             )
     }
@@ -76,5 +101,6 @@ internal object NativeCrashTestJni {
         markerPath: String,
         signalNumber: Int,
         timestampEpochNanos: Long,
+        takeCurrentSession: Boolean,
     ): Boolean
 }

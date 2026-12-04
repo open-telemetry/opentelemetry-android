@@ -20,6 +20,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.Properties
 
 class NativeCrashSessionTest {
     @TempDir
@@ -32,7 +33,7 @@ class NativeCrashSessionTest {
         val storage = NativeCrashStorage(tempDir)
         val tasks = ArrayDeque<Runnable>()
         val capture = NativeCrashCapture(tasks::addLast)
-        val installer = NativeSignalHandlerInstaller { _, _ -> true }
+        val installer = NativeSignalHandlerInstaller { _, _, _ -> true }
         val firstSdk = NativeCrashInstrumentation({ storage }, capture, installer, Runnable::run)
         val secondSdk = NativeCrashInstrumentation({ storage }, capture, installer, Runnable::run)
         val first = TestSessions("A")
@@ -70,22 +71,50 @@ class NativeCrashSessionTest {
         val context = mockk<Context>(relaxed = true)
         every { context.applicationContext } returns context
         val storage = NativeCrashStorage(tempDir)
-        val sdk = NativeCrashInstrumentation({ storage }, NativeCrashCapture(tasks::addLast), { _, _ -> true }, Runnable::run)
-        val old = rum(TestSessions("A"))
+        var marker: String? = null
+        val installer =
+            object : NativeSignalHandlerInstaller {
+                override fun install(
+                    crashRecordPath: File,
+                    crashSnapshotPath: File,
+                    sessionId: String?,
+                ): Boolean {
+                    marker = sessionId
+                    return true
+                }
+
+                override fun updateSession(sessionId: String) {
+                    marker = sessionId
+                }
+            }
+        val sdk = NativeCrashInstrumentation({ storage }, NativeCrashCapture(tasks::addLast), installer, Runnable::run)
+        val first = TestSessions("A")
+        val old = rum(first)
         sdk.install(context, old)
         tasks.removeFirst().run()
+        val retained = requireNotNull(first.observer)
         sdk.uninstall(context, old)
+        assertThat(marker).isEmpty()
         val next = TestSessions("B")
-        sdk.install(context, rum(next))
+        val replacement = rum(next)
+        sdk.install(context, replacement)
+        assertThat(marker).isEqualTo("B")
+        retained.onSessionStarted(session("A-late"), session("A"))
+        assertThat(marker).isEqualTo("B")
         requireNotNull(next.observer).onSessionStarted(session("B-next"), session("B"))
+        assertThat(marker).isEqualTo("B-next")
         while (tasks.isNotEmpty()) tasks.removeFirst().run()
         assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B-next")
+        assertThat(marker).isEqualTo("B-next")
+        sdk.uninstall(context, replacement)
+        assertThat(marker).isEmpty()
     }
 
     @Test
     fun `a session change during lookup wins over a stale ID`() {
         val store = FileNativeCrashStore(tempDir)
-        val observer = NativeCrashSessionObserver(executor = Runnable::run)
+        val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
+        val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
         observer.seed(
             SessionProvider {
                 observer.onSessionStarted(session("B-next"), session("B"))
@@ -94,19 +123,30 @@ class NativeCrashSessionTest {
         )
         observer.attachStore(store, NativeCrashContext(null, null, null, null))
         assertThat(store.readContext()?.sessionId).isEqualTo("B-next")
+        verify(exactly = 1) { handler.updateSession("B-next") }
+        verify(exactly = 0) { handler.updateSession("B") }
     }
 
     @Test
     fun `a failed lookup does not discard a previously observed ID`() {
-        val observer = NativeCrashSessionObserver(executor = Runnable::run)
-        observer.seed(SessionProvider { "B" })
+        val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
+        every { handler.prepare(any()) } returns true
+        every { handler.install(any(), any(), any()) } returns true
+        val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
         mockkStatic(Log::class) {
             every { Log.w(any(), any<String>(), any<Throwable>()) } returns 0
+            observer.seed(SessionProvider { error("session unavailable") })
+            verify(exactly = 0) { handler.updateSession(any()) }
+            observer.seed(SessionProvider { "B" })
             observer.seed(SessionProvider { error("session unavailable") })
         }
         val store = FileNativeCrashStore(tempDir)
         observer.attachStore(store, NativeCrashContext(null, null, null, null))
         assertThat(store.readContext()?.sessionId).isEqualTo("B")
+        assertThat(observer.installHandler(handler, null)).isTrue()
+        verify { handler.install(any(), any(), "B") }
+        assertThat(observer.installHandler(handler, "B-newer")).isTrue()
+        verify { handler.install(any(), any(), "B-newer") }
     }
 
     @Test
@@ -119,8 +159,8 @@ class NativeCrashSessionTest {
             capture.begin(rum(TestSessions("B")))
             true
         }
-        assertThat(first.installHandler(installer)).isFalse()
-        verify(exactly = 0) { installer.install(any(), any()) }
+        assertThat(first.installHandler(installer, "A")).isFalse()
+        verify(exactly = 0) { installer.install(any(), any(), any()) }
     }
 
     @Test
@@ -155,6 +195,62 @@ class NativeCrashSessionTest {
         val replacement = capture.begin(rum(next))
         replacement.subscribe(next)
         assertThat(next.observer).isSameAs(replacement)
+    }
+
+    @Test
+    fun `missing update binding does not enable a handler that would retain its seed`() {
+        val store = FileNativeCrashStore(tempDir)
+        var installed = false
+        val installer =
+            JniNativeSignalHandlerInstaller(
+                loadLibrary = {},
+                nativeInstall = { _, _, _ -> true.also { installed = true } },
+                nativeUpdate = { _, _ -> throw UnsatisfiedLinkError("missing session update") },
+            )
+        mockkStatic(Log::class) {
+            every { Log.w(any<String>(), any<String>(), any<Throwable>()) } returns 0
+            assertThat(installer.prepare(store.crashRecordPath)).isFalse()
+        }
+        assertThat(installed).isFalse()
+    }
+
+    @Test
+    fun `encoding failure clears the native ID and the context write still runs`() {
+        val store = mockk<NativeCrashStore>(relaxed = true)
+        every { store.crashRecordPath } returns File(tempDir, "marker")
+        every { store.crashSnapshotPath } returns File(tempDir, "snapshot")
+        var nativeSession: ByteArray? = null
+        val original = NativeCrashContext("expired", null, null, null)
+        val observer = NativeCrashSessionObserver(store, original, Runnable::run)
+        val installer =
+            JniNativeSignalHandlerInstaller(
+                loadLibrary = { assertThat(Thread.holdsLock(observer)).isFalse() },
+                nativeInstall = { _, _, seed -> true.also { nativeSession = seed } },
+                nativeUpdate = { property, verifyOnly -> if (!verifyOnly) nativeSession = property },
+                encodeSession = { if (it == "replacement") throw OutOfMemoryError("test") else sessionMarkerProperty(it) },
+            )
+        assertThat(observer.installHandler(installer, "expired")).isTrue()
+        assertThat(nativeSession).isNotNull()
+        observer.onSessionStarted(mockk<Session> { every { id } returns "replacement" }, mockk<Session>())
+        assertThat(nativeSession).isNull()
+        verify(exactly = 1) { store.writeContext(original.copy(sessionId = "replacement")) }
+    }
+
+    @Test
+    fun `custom session marker is one bounded properties entry`() {
+        fun read(id: String): String {
+            val bytes = sessionMarkerProperty(id)
+            assertThat(bytes.size).isLessThanOrEqualTo(4096)
+            val properties = Properties().apply { bytes.inputStream().use { load(it) } }
+            assertThat(properties.stringPropertyNames()).containsExactly("session.id")
+            return properties.getProperty("session.id")
+        }
+        val custom = " \t\\\nsecond=value\r\u2603"
+        assertThat(read(custom)).isEqualTo(custom)
+        val exact = "x".repeat(4096 - "session.id=\n".length)
+        assertThat(read(exact)).isEqualTo(exact)
+        assertThat(read(exact + "x")).isEmpty()
+        assertThat(read("\u2603".repeat(700))).isEmpty()
     }
 
     private fun session(value: String): Session = mockk { every { id } returns value }
