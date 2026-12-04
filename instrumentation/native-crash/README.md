@@ -28,6 +28,9 @@ no session field and still uses its launch's saved context. A new marker's empty
 the session was unknown; replay must not substitute the old or restarting session. Custom IDs
 are escaped as Java properties. If the encoded property exceeds 4096 bytes, it is left empty.
 
+If the SDK restarts in the same app process, the handler uses the new SDK's session. A late
+notification from the previous SDK cannot replace it.
+
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.
 

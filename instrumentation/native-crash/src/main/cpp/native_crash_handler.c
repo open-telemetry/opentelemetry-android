@@ -467,6 +467,10 @@ static bool install_for_path(
         installed = strcmp(crash_record_path, path) == 0 &&
             (!atomic_load_explicit(&snapshot_capture.ready, memory_order_acquire) ||
                 (snapshot_path != NULL && strcmp(snapshot_capture.path, snapshot_path) == 0));
+        if (installed) {
+            publish_marker_session(seed);
+            seed = NULL;
+        }
     } else {
         publish_marker_session(seed);
         seed = NULL;

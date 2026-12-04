@@ -107,7 +107,7 @@ class NativeCrashReporterTest {
                     storeCreated = true
                     storage
                 },
-                executor = { task -> queuedTask = task },
+                capture = NativeCrashCapture { task -> queuedTask = task },
                 replayExecutor = { task -> queuedReplay = task },
                 signalHandlerInstaller = { markerPath, snapshotPath, _ ->
                     assertThat(markerPath).isEqualTo(store.crashRecordPath)
@@ -166,7 +166,7 @@ class NativeCrashReporterTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storageFor(store) },
-                executor = directExecutor,
+                capture = NativeCrashCapture(directExecutor),
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { _, _, _ ->
                     signalHandlerInstalled = true
@@ -291,7 +291,7 @@ class NativeCrashReporterTest {
                     assertThat(actualContext).isSameAs(applicationContext)
                     storage
                 },
-                executor = directExecutor,
+                capture = NativeCrashCapture(directExecutor),
                 replayExecutor = { replay = it },
                 signalHandlerInstaller = { markerPath, snapshotPath, seed ->
                     assertThat(seed).isEqualTo("started-session")
@@ -329,7 +329,7 @@ class NativeCrashReporterTest {
         val failure = java.io.IOException("unavailable directory")
         NativeCrashInstrumentation(
             storageFactory = { throw failure },
-            executor = directExecutor,
+            capture = NativeCrashCapture(directExecutor),
             replayExecutor = { error("Replay must not run") },
             signalHandlerInstaller = { _, _, _ -> error("Capture must not run") },
         ).install(context, fakeRum())
@@ -351,7 +351,7 @@ class NativeCrashReporterTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storageFor(store) },
-                executor = directExecutor,
+                capture = NativeCrashCapture(directExecutor),
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { _, _, _ -> false },
             )
@@ -1086,7 +1086,7 @@ class NativeCrashRecoveryTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storage },
-                executor = directExecutor,
+                capture = NativeCrashCapture(directExecutor),
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { markerPath, snapshotPath, _ ->
                     assertThat(markerPath).isEqualTo(current.crashRecordPath)

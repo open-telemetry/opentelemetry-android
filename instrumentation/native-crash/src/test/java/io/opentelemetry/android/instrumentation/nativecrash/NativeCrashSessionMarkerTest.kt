@@ -5,12 +5,17 @@
 
 package io.opentelemetry.android.instrumentation.nativecrash
 
+import android.content.Context
 import android.util.Log
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
+import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.session.Session
+import io.opentelemetry.android.session.SessionObserver
+import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.session.SessionPublisher
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -20,6 +25,111 @@ import java.util.Properties
 class NativeCrashSessionMarkerTest {
     @TempDir
     lateinit var tempDir: File
+
+    @Test
+    fun `retired SDK callbacks cannot replace the new SDK session`() {
+        val context = mockk<Context>(relaxed = true)
+        every { context.applicationContext } returns context
+        val storage = NativeCrashStorage(tempDir)
+        val tasks = ArrayDeque<Runnable>()
+        var markerSession: String? = null
+        val installer =
+            object : NativeSignalHandlerInstaller {
+                override fun install(
+                    crashRecordPath: File,
+                    crashSnapshotPath: File,
+                    sessionId: String?,
+                ): Boolean {
+                    markerSession = sessionId
+                    return true
+                }
+
+                override fun updateSession(sessionId: String) {
+                    markerSession = sessionId
+                }
+            }
+        val capture = NativeCrashCapture(tasks::addLast)
+        val firstSdk = NativeCrashInstrumentation({ storage }, capture, installer, Runnable::run)
+        val secondSdk = NativeCrashInstrumentation({ storage }, capture, installer, Runnable::run)
+        val first = TestSessions("A")
+        val second = TestSessions("B")
+        val firstRum = rum(first)
+        firstSdk.install(context, firstRum)
+        tasks.removeFirst().run()
+        val retained = requireNotNull(first.observer)
+        val secondRum = rum(second)
+        secondSdk.install(context, secondRum)
+        retained.onSessionStarted(session("A-queued"), session("A"))
+        tasks.removeFirst().run()
+        assertThat(first.observer).isNull()
+        assertThat(markerSession).isEqualTo("B")
+
+        retained.onSessionStarted(session("A-late"), session("A-queued"))
+        firstSdk.uninstall(context, firstRum)
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        assertThat(markerSession).isEqualTo("B")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B")
+        val current = requireNotNull(second.observer)
+        current.onSessionStarted(session("B-next"), session("B"))
+        assertThat(markerSession).isEqualTo("B-next")
+        secondSdk.uninstall(context, secondRum)
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        current.onSessionStarted(session("B-late"), session("B-next"))
+        assertThat(markerSession).isEmpty()
+    }
+
+    private fun rum(provider: SessionProvider): OpenTelemetryRum = mockk { every { sessionProvider } returns provider }
+
+    @Test
+    fun `a provider that cannot unsubscribe does not prevent the next install`() {
+        assertCanReplaceAfterRemovalFailure(UnsupportedOperationException())
+    }
+
+    @Test
+    fun `older session libraries without removeObserver can hand over capture`() {
+        assertCanReplaceAfterRemovalFailure(NoSuchMethodError("removeObserver"))
+    }
+
+    private fun assertCanReplaceAfterRemovalFailure(failure: Throwable) {
+        val capture = NativeCrashCapture(Runnable::run)
+        val old =
+            object : SessionProvider, SessionPublisher {
+                override fun getSessionId(): String = "old"
+
+                override fun addObserver(observer: SessionObserver) {}
+
+                override fun removeObserver(observer: SessionObserver) = throw failure
+            }
+        val observer = mockk<NativeCrashSessionObserver>(relaxUnitFun = true)
+        capture.attach(rum(old), observer)
+        mockkStatic(Log::class) {
+            every { Log.w(any(), any<String>(), any<Throwable>()) } returns 0
+            capture.detach()
+        }
+        verify(exactly = 1) { observer.stop() }
+        val next = TestSessions("next")
+        capture.attach(rum(next), observer)
+        assertThat(next.observer).isSameAs(observer)
+    }
+
+    private fun session(value: String): Session = mockk { every { id } returns value }
+
+    private class TestSessions(
+        private val value: String,
+    ) : SessionProvider,
+        SessionPublisher {
+        var observer: SessionObserver? = null
+
+        override fun getSessionId(): String = value
+
+        override fun addObserver(observer: SessionObserver) {
+            this.observer = observer
+        }
+
+        override fun removeObserver(observer: SessionObserver) {
+            if (this.observer === observer) this.observer = null
+        }
+    }
 
     @Test
     fun `missing update binding does not enable a handler that would retain its seed`() {

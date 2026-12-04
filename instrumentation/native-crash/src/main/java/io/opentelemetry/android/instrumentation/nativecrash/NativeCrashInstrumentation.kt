@@ -55,7 +55,7 @@ class NativeCrashInstrumentation internal constructor(
     private val storageFactory: (Context) -> NativeCrashStorage = { context ->
         NativeCrashStorage(File(context.filesDir, "opentelemetry/native-crash"))
     },
-    private val executor: Executor = Executors.newSingleThreadExecutor(),
+    private val capture: NativeCrashCapture = processCapture,
     private val signalHandlerInstaller: NativeSignalHandlerInstaller = JniNativeSignalHandlerInstaller(),
     private val replayExecutor: Executor = Executors.newSingleThreadExecutor(),
 ) : AndroidInstrumentation {
@@ -66,7 +66,8 @@ class NativeCrashInstrumentation internal constructor(
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val applicationContext = context.applicationContext
-        executor.execute {
+        capture.execute {
+            capture.detach()
             val storage =
                 try {
                     storageFactory(applicationContext)
@@ -81,6 +82,13 @@ class NativeCrashInstrumentation internal constructor(
                 }
             }
         }
+    }
+
+    override fun uninstall(
+        context: Context,
+        openTelemetryRum: OpenTelemetryRum,
+    ) {
+        capture.execute { capture.detach(openTelemetryRum) }
     }
 
     private fun installCapture(
@@ -98,14 +106,49 @@ class NativeCrashInstrumentation internal constructor(
         }
 
         val sessionProvider = openTelemetryRum.sessionProvider
-        val observer = NativeCrashSessionObserver(store, crashContext, executor)
-        if (sessionProvider is SessionPublisher) {
-            sessionProvider.addObserver(observer)
-        }
+        val observer = NativeCrashSessionObserver(store, crashContext, capture)
+        capture.attach(openTelemetryRum, observer)
 
         // Subscribe before the second read so a rotation during initial persistence is not lost.
         if (!observer.installHandler(signalHandlerInstaller, sessionProvider.getSessionId())) {
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to install native crash signal handler")
+        }
+    }
+
+    private companion object {
+        val processCapture = NativeCrashCapture(Executors.newSingleThreadExecutor())
+    }
+}
+
+// A process has one native handler. Serialize its SDK handoffs and file writes on the same worker.
+internal class NativeCrashCapture(
+    worker: Executor,
+) : Executor by worker {
+    private var owner: OpenTelemetryRum? = null
+    private var observer: NativeCrashSessionObserver? = null
+
+    fun attach(
+        rum: OpenTelemetryRum,
+        next: NativeCrashSessionObserver,
+    ) {
+        owner = rum
+        observer = next
+        (rum.sessionProvider as? SessionPublisher)?.addObserver(next)
+    }
+
+    fun detach(rum: OpenTelemetryRum? = null) {
+        if (rum != null && rum !== owner) return
+        val previous = observer ?: return
+        previous.stop()
+        val publisher = owner?.sessionProvider as? SessionPublisher
+        owner = null
+        observer = null
+        try {
+            publisher?.removeObserver(previous)
+        } catch (_: IncompatibleClassChangeError) {
+            // Older session libraries do not expose removeObserver. The callback is already inactive.
+        } catch (error: RuntimeException) {
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to remove the retired native crash session observer", error)
         }
     }
 }
@@ -173,8 +216,16 @@ internal class NativeCrashSessionObserver(
     private val crashContext: NativeCrashContext,
     private val executor: Executor,
 ) : SessionObserver {
+    @Volatile private var active = true
     private var latestSession: String? = null
     private var handler: NativeSignalHandlerInstaller? = null
+
+    @Synchronized
+    fun stop() {
+        active = false
+        handler?.updateSession("")
+        handler = null
+    }
 
     @Synchronized
     fun installHandler(
@@ -191,10 +242,11 @@ internal class NativeCrashSessionObserver(
         newSession: Session,
         previousSession: Session,
     ) {
+        if (!active) return
         latestSession = newSession.id
         handler?.updateSession(newSession.id)
         executor.execute {
-            store.writeContext(crashContext.copy(sessionId = newSession.id))
+            if (active) store.writeContext(crashContext.copy(sessionId = newSession.id))
         }
     }
 
