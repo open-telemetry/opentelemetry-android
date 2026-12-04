@@ -6,6 +6,10 @@
 
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
+- Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
+  crash session.
+- Native crash reports use the session active at capture, even if its background save hasn't
+  finished. Unknown sessions have an empty ID.
 
 ## Version 1.9.0 (2026-11-19)
 
