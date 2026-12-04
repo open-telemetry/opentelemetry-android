@@ -221,6 +221,7 @@ class NativeCrashReporterTest {
                 nativeUpdate = { _, verifyBindingOnly -> check(verifyBindingOnly) },
             )
 
+        assertThat(installer.prepare(marker)).isTrue()
         assertThat(installer.install(marker, snapshot, "installed")).isTrue()
         assertThat(loadedLibrary).isEqualTo("otel_android_native_crash")
         assertThat(installedPath).isEqualTo(marker.absolutePath)
@@ -238,7 +239,7 @@ class NativeCrashReporterTest {
                 nativeInstall = { _, _, _ -> true },
             )
 
-        assertThat(installer.install(marker, File(tempDir, "snapshot"), null)).isFalse()
+        assertThat(installer.prepare(marker)).isFalse()
         assertThat(libraryLoaded).isFalse()
     }
 
@@ -252,7 +253,7 @@ class NativeCrashReporterTest {
                 nativeInstall = { _, _, _ -> true },
             )
 
-        assertThat(installer.install(marker, File(tempDir, "snapshot"), null)).isFalse()
+        assertThat(installer.prepare(marker)).isFalse()
         verify {
             Log.w(
                 any<String>(),
@@ -632,11 +633,13 @@ class NativeCrashReporterTest {
         val tasks = ArrayDeque<Runnable>()
         val observer = NativeCrashSessionObserver(store, crashContext("original"), tasks::addLast)
         val failed = mockk<NativeSignalHandlerInstaller>()
+        every { failed.prepare(any()) } returns true
         every { failed.install(any(), any(), any()) } returns false
         assertThat(observer.installHandler(failed, "initial")).isFalse()
         observer.onSessionStarted(session("new"), session("initial"))
         verify(exactly = 0) { failed.updateSession(any()) }
         val installed = mockk<NativeSignalHandlerInstaller>()
+        every { installed.prepare(any()) } returns true
         every { installed.install(any(), any(), "new") } returns true
         justRun { installed.updateSession(any()) }
         assertThat(observer.installHandler(installed, "stale")).isTrue()

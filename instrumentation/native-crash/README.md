@@ -28,8 +28,9 @@ no session field and still uses its launch's saved context. A new marker's empty
 the session was unknown; replay must not substitute the old or restarting session. Custom IDs
 are escaped as Java properties. If the encoded property exceeds 4096 bytes, it is left empty.
 
-If the SDK restarts in the same app process, the handler uses the new SDK's session. A late
-notification from the previous SDK cannot replace it.
+If capture is already running when the SDK restarts in the same process, switching to the new SDK's
+session does not wait for pending file writes. Late notifications from the previous SDK are ignored.
+Between shutdown and the next install, the handler records an unknown session.
 
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.
@@ -41,7 +42,7 @@ The replayed event uses the original crash timestamp and includes:
 * `exception.type`
 * `exception.message`
 * `exception.stacktrace`, when a matching snapshot contains recoverable frames
-* `session.id`, when available
+* `session.id` from the crash marker (empty if unknown); older markers use the saved context when available
 * `service.version`, when available
 * `os.name`
 * `os.version`
@@ -73,7 +74,7 @@ files for a later cleanup attempt. The active directory is never replayed or pru
 Native stack capture is not included. Recovery only consumes a snapshot written by a compatible
 future signal handler. Symbol upload and symbolication are downstream concerns.
 
-Crashes that happen before native crash instrumentation finishes initialization are not recorded.
+On a new process launch, crashes before the native signal handler is installed are not recorded.
 
 Recovery records a process-durable delivery claim before handing the event to OpenTelemetry. A
 claimed crash is never emitted again, so replay is at most once and the event may be lost if the

@@ -26,6 +26,7 @@ import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryR
 import io.opentelemetry.android.semconv.internal.SemconvCompat.Companion.map
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
+import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.android.session.SessionPublisher
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.common.Attributes
@@ -66,8 +67,9 @@ class NativeCrashInstrumentation internal constructor(
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val applicationContext = context.applicationContext
+        val observer = capture.begin(openTelemetryRum)
         capture.execute {
-            capture.detach()
+            if (!observer.active) return@execute
             val storage =
                 try {
                     storageFactory(applicationContext)
@@ -75,7 +77,7 @@ class NativeCrashInstrumentation internal constructor(
                     Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to prepare native crash storage", error)
                     return@execute
                 }
-            installCapture(storage.currentStore, applicationContext, openTelemetryRum)
+            installCapture(storage.currentStore, applicationContext, openTelemetryRum, observer)
             replayExecutor.execute {
                 storage.replayPreviousCrashes { store ->
                     NativeCrashReporter(store, openTelemetryRum).replayPreviousCrash()
@@ -88,13 +90,14 @@ class NativeCrashInstrumentation internal constructor(
         context: Context,
         openTelemetryRum: OpenTelemetryRum,
     ) {
-        capture.execute { capture.detach(openTelemetryRum) }
+        capture.end(openTelemetryRum)
     }
 
     private fun installCapture(
         store: NativeCrashStore,
         applicationContext: Context,
         openTelemetryRum: OpenTelemetryRum,
+        observer: NativeCrashSessionObserver,
     ) {
         val crashContext = applicationContext.currentCrashContext(openTelemetryRum)
         if (!store.writeContext(crashContext)) {
@@ -106,11 +109,11 @@ class NativeCrashInstrumentation internal constructor(
         }
 
         val sessionProvider = openTelemetryRum.sessionProvider
-        val observer = NativeCrashSessionObserver(store, crashContext, capture)
-        capture.attach(openTelemetryRum, observer)
+        observer.attachStore(store, crashContext)
+        observer.subscribe(sessionProvider)
 
         // Subscribe before the second read so a rotation during initial persistence is not lost.
-        if (!observer.installHandler(signalHandlerInstaller, sessionProvider.getSessionId())) {
+        if (!observer.installHandler(signalHandlerInstaller, sessionProvider.readCrashSession()) && observer.active) {
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to install native crash signal handler")
         }
     }
@@ -120,40 +123,52 @@ class NativeCrashInstrumentation internal constructor(
     }
 }
 
-// A process has one native handler. Serialize its SDK handoffs and file writes on the same worker.
+// The handler lives for the process. Transfer its session before returning to the app,
+// independently of the serialized file writes.
 internal class NativeCrashCapture(
     worker: Executor,
 ) : Executor by worker {
     private var owner: OpenTelemetryRum? = null
     private var observer: NativeCrashSessionObserver? = null
+    private var installedHandler: NativeSignalHandlerInstaller? = null
 
-    fun attach(
-        rum: OpenTelemetryRum,
-        next: NativeCrashSessionObserver,
-    ) {
-        owner = rum
-        observer = next
-        (rum.sessionProvider as? SessionPublisher)?.addObserver(next)
+    fun begin(rum: OpenTelemetryRum): NativeCrashSessionObserver {
+        val next: NativeCrashSessionObserver
+        val handoff: Boolean
+        val previous =
+            synchronized(this) {
+                val retired = retire()
+                handoff = installedHandler != null
+                next = NativeCrashSessionObserver(executor = this, handler = installedHandler)
+                owner = rum
+                observer = next
+                retired
+            }
+        previous?.unsubscribe()
+        if (handoff) {
+            next.subscribe(rum.sessionProvider)
+            next.seed(rum.sessionProvider)
+        }
+        return next
     }
 
-    fun detach(rum: OpenTelemetryRum? = null) {
-        if (rum != null && rum !== owner) return
-        val previous = observer ?: return
-        previous.stop()
-        val publisher = owner?.sessionProvider as? SessionPublisher
+    fun end(rum: OpenTelemetryRum) {
+        val retired = synchronized(this) { if (rum === owner) retire() else null }
+        retired?.unsubscribe()
+    }
+
+    private fun retire(): NativeCrashSessionObserver? {
+        val previous = observer ?: return null
+        installedHandler = previous.stop()
         owner = null
         observer = null
-        try {
-            publisher?.removeObserver(previous)
-        } catch (_: IncompatibleClassChangeError) {
-            // Older session libraries do not expose removeObserver. The callback is already inactive.
-        } catch (error: RuntimeException) {
-            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to remove the retired native crash session observer", error)
-        }
+        return previous
     }
 }
 
 internal fun interface NativeSignalHandlerInstaller {
+    fun prepare(crashRecordPath: File): Boolean = true
+
     fun install(
         crashRecordPath: File,
         crashSnapshotPath: File,
@@ -169,11 +184,7 @@ internal class JniNativeSignalHandlerInstaller(
     private val nativeUpdate: (ByteArray?, Boolean) -> Unit = NativeCrashJni::updateSession,
     private val encodeSession: (String?) -> ByteArray = ::sessionMarkerProperty,
 ) : NativeSignalHandlerInstaller {
-    override fun install(
-        crashRecordPath: File,
-        crashSnapshotPath: File,
-        sessionId: String?,
-    ): Boolean {
+    override fun prepare(crashRecordPath: File): Boolean {
         if (!prepareCrashRecordDirectory(crashRecordPath)) {
             return false
         }
@@ -181,11 +192,22 @@ internal class JniNativeSignalHandlerInstaller(
             loadLibrary(NATIVE_LIBRARY_NAME)
             // Resolve the update entry point before enabling capture, without touching a live handler.
             nativeUpdate(null, true)
-            nativeInstall(crashRecordPath.absolutePath, crashSnapshotPath.absolutePath, propertyOrNull(sessionId))
+            true
         }.onFailure { error ->
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to load native crash signal handler", error)
         }.getOrDefault(false)
     }
+
+    override fun install(
+        crashRecordPath: File,
+        crashSnapshotPath: File,
+        sessionId: String?,
+    ): Boolean =
+        runCatching {
+            nativeInstall(crashRecordPath.absolutePath, crashSnapshotPath.absolutePath, propertyOrNull(sessionId))
+        }.onFailure { error ->
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to install native crash signal handler", error)
+        }.getOrDefault(false)
 
     override fun updateSession(sessionId: String) = nativeUpdate(propertyOrNull(sessionId), false)
 
@@ -212,29 +234,94 @@ internal fun prepareCrashRecordDirectory(crashRecordPath: File): Boolean {
 }
 
 internal class NativeCrashSessionObserver(
-    private val store: NativeCrashStore,
-    private val crashContext: NativeCrashContext,
+    private var store: NativeCrashStore? = null,
+    private var crashContext: NativeCrashContext? = null,
     private val executor: Executor,
+    private var handler: NativeSignalHandlerInstaller? = null,
 ) : SessionObserver {
-    @Volatile private var active = true
+    @Volatile var active = true
+        private set
     private var latestSession: String? = null
-    private var handler: NativeSignalHandlerInstaller? = null
+    private var subscriptionStarted = false
+    private var publisher: SessionPublisher? = null
 
-    @Synchronized
-    fun stop() {
-        active = false
-        handler?.updateSession("")
-        handler = null
+    fun subscribe(provider: SessionProvider) {
+        if (provider !is SessionPublisher) return
+        synchronized(this) {
+            if (!active || subscriptionStarted) return
+            subscriptionStarted = true
+        }
+        try {
+            provider.addObserver(this)
+        } catch (error: RuntimeException) {
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to subscribe to native crash session changes", error)
+        }
+        synchronized(this) {
+            if (active) {
+                publisher = provider
+                return
+            }
+        }
+        removeFrom(provider)
+    }
+
+    fun unsubscribe() {
+        val registered = synchronized(this) { publisher.also { publisher = null } }
+        if (registered != null) removeFrom(registered)
+    }
+
+    private fun removeFrom(registered: SessionPublisher) {
+        try {
+            registered.removeObserver(this)
+        } catch (_: IncompatibleClassChangeError) {
+            // Released session libraries without removeObserver may retain this now-inactive observer.
+        } catch (error: RuntimeException) {
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to remove the retired native crash session observer", error)
+        }
+    }
+
+    fun seed(provider: SessionProvider) {
+        val id = provider.readCrashSession() ?: return
+        synchronized(this) {
+            if (active && latestSession == null) handler?.updateSession(id)
+        }
     }
 
     @Synchronized
+    fun attachStore(
+        store: NativeCrashStore,
+        context: NativeCrashContext,
+    ) {
+        if (!active) return
+        this.store = store
+        crashContext = context
+        latestSession?.takeIf { it != context.sessionId }?.let(::queueWrite)
+    }
+
+    @Synchronized
+    fun stop(): NativeSignalHandlerInstaller? {
+        active = false
+        val installed = handler
+        installed?.updateSession("")
+        handler = null
+        store = null
+        crashContext = null
+        latestSession = null
+        return installed
+    }
+
     fun installHandler(
         installer: NativeSignalHandlerInstaller,
         initialSession: String?,
     ): Boolean {
-        val installed = installer.install(store.crashRecordPath, store.crashSnapshotPath, latestSession ?: initialSession)
-        if (installed) handler = installer
-        return installed
+        val target = synchronized(this) { store } ?: return false
+        if (!installer.prepare(target.crashRecordPath)) return false
+        synchronized(this) {
+            if (!active) return false
+            val installed = installer.install(target.crashRecordPath, target.crashSnapshotPath, latestSession ?: initialSession)
+            if (installed) handler = installer
+            return installed
+        }
     }
 
     @Synchronized
@@ -245,8 +332,14 @@ internal class NativeCrashSessionObserver(
         if (!active) return
         latestSession = newSession.id
         handler?.updateSession(newSession.id)
+        queueWrite(newSession.id)
+    }
+
+    private fun queueWrite(id: String) {
+        val store = store ?: return
+        val context = crashContext ?: return
         executor.execute {
-            if (active) store.writeContext(crashContext.copy(sessionId = newSession.id))
+            if (active) store.writeContext(context.copy(sessionId = id))
         }
     }
 
@@ -864,12 +957,20 @@ internal data class NativeCrashContext(
 private fun Context.currentCrashContext(openTelemetryRum: OpenTelemetryRum): NativeCrashContext {
     val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
     return NativeCrashContext(
-        sessionId = openTelemetryRum.sessionProvider.getSessionId().takeIf { it.isNotBlank() },
+        sessionId = openTelemetryRum.sessionProvider.readCrashSession()?.takeIf { it.isNotBlank() },
         serviceVersion = packageInfo?.versionName,
         osName = "Android",
         osVersion = Build.VERSION.RELEASE,
     )
 }
+
+private fun SessionProvider.readCrashSession(): String? =
+    try {
+        getSessionId()
+    } catch (error: RuntimeException) {
+        Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to read the native crash session", error)
+        null
+    }
 
 private fun AttributesBuilder.putIfNotNull(
     key: String,

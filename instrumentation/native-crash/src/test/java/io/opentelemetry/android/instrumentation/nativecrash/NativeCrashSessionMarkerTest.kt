@@ -58,19 +58,19 @@ class NativeCrashSessionMarkerTest {
         tasks.removeFirst().run()
         val retained = requireNotNull(first.observer)
         val secondRum = rum(second)
-        secondSdk.install(context, secondRum)
         retained.onSessionStarted(session("A-queued"), session("A"))
-        tasks.removeFirst().run()
-        assertThat(first.observer).isNull()
-        assertThat(markerSession).isEqualTo("B")
-
-        retained.onSessionStarted(session("A-late"), session("A-queued"))
         firstSdk.uninstall(context, firstRum)
-        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        secondSdk.install(context, secondRum)
         assertThat(markerSession).isEqualTo("B")
-        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B")
+        retained.onSessionStarted(session("A-late"), session("A-queued"))
+        assertThat(markerSession).isEqualTo("B")
         val current = requireNotNull(second.observer)
         current.onSessionStarted(session("B-next"), session("B"))
+        assertThat(markerSession).isEqualTo("B-next")
+        firstSdk.uninstall(context, firstRum)
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        assertThat(first.observer).isNull()
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B-next")
         assertThat(markerSession).isEqualTo("B-next")
         secondSdk.uninstall(context, secondRum)
         while (tasks.isNotEmpty()) tasks.removeFirst().run()
@@ -79,6 +79,31 @@ class NativeCrashSessionMarkerTest {
     }
 
     private fun rum(provider: SessionProvider): OpenTelemetryRum = mockk { every { sessionProvider } returns provider }
+
+    @Test
+    fun `a rotation during the replacement's initial read wins over a stale return value`() {
+        val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
+        val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
+        val provider =
+            SessionProvider {
+                observer.onSessionStarted(session("B-next"), session("B"))
+                "B"
+            }
+        observer.seed(provider)
+        verify(exactly = 1) { handler.updateSession("B-next") }
+        verify(exactly = 0) { handler.updateSession("B") }
+    }
+
+    @Test
+    fun `a failing session lookup leaves the replacement unknown`() {
+        val handler = mockk<NativeSignalHandlerInstaller>(relaxUnitFun = true)
+        val observer = NativeCrashSessionObserver(executor = Runnable::run, handler = handler)
+        mockkStatic(Log::class) {
+            every { Log.w(any(), any<String>(), any<Throwable>()) } returns 0
+            observer.seed(SessionProvider { error("session unavailable") })
+        }
+        verify(exactly = 0) { handler.updateSession(any()) }
+    }
 
     @Test
     fun `a provider that cannot unsubscribe does not prevent the next install`() {
@@ -91,7 +116,6 @@ class NativeCrashSessionMarkerTest {
     }
 
     private fun assertCanReplaceAfterRemovalFailure(failure: Throwable) {
-        val capture = NativeCrashCapture(Runnable::run)
         val old =
             object : SessionProvider, SessionPublisher {
                 override fun getSessionId(): String = "old"
@@ -100,16 +124,19 @@ class NativeCrashSessionMarkerTest {
 
                 override fun removeObserver(observer: SessionObserver) = throw failure
             }
-        val observer = mockk<NativeCrashSessionObserver>(relaxUnitFun = true)
-        capture.attach(rum(old), observer)
+        val capture = NativeCrashCapture(Runnable::run)
+        val oldRum = rum(old)
+        val observer = capture.begin(oldRum)
+        observer.subscribe(old)
         mockkStatic(Log::class) {
             every { Log.w(any(), any<String>(), any<Throwable>()) } returns 0
-            capture.detach()
+            capture.end(oldRum)
         }
-        verify(exactly = 1) { observer.stop() }
+        assertThat(observer.active).isFalse()
         val next = TestSessions("next")
-        capture.attach(rum(next), observer)
-        assertThat(next.observer).isSameAs(observer)
+        val replacement = capture.begin(rum(next))
+        replacement.subscribe(next)
+        assertThat(next.observer).isSameAs(replacement)
     }
 
     private fun session(value: String): Session = mockk { every { id } returns value }
@@ -143,7 +170,7 @@ class NativeCrashSessionMarkerTest {
             )
         mockkStatic(Log::class) {
             every { Log.w(any<String>(), any<String>(), any<Throwable>()) } returns 0
-            assertThat(installer.install(store.crashRecordPath, store.crashSnapshotPath, "seed")).isFalse()
+            assertThat(installer.prepare(store.crashRecordPath)).isFalse()
         }
         assertThat(installed).isFalse()
     }
@@ -154,15 +181,15 @@ class NativeCrashSessionMarkerTest {
         every { store.crashRecordPath } returns File(tempDir, "marker")
         every { store.crashSnapshotPath } returns File(tempDir, "snapshot")
         var nativeSession: ByteArray? = null
+        val original = NativeCrashContext("expired", null, null, null)
+        val observer = NativeCrashSessionObserver(store, original, Runnable::run)
         val installer =
             JniNativeSignalHandlerInstaller(
-                loadLibrary = {},
+                loadLibrary = { assertThat(Thread.holdsLock(observer)).isFalse() },
                 nativeInstall = { _, _, seed -> true.also { nativeSession = seed } },
                 nativeUpdate = { property, verifyOnly -> if (!verifyOnly) nativeSession = property },
                 encodeSession = { if (it == "replacement") throw OutOfMemoryError("test") else sessionMarkerProperty(it) },
             )
-        val original = NativeCrashContext("expired", null, null, null)
-        val observer = NativeCrashSessionObserver(store, original, Runnable::run)
         assertThat(observer.installHandler(installer, "expired")).isTrue()
         assertThat(nativeSession).isNotNull()
         observer.onSessionStarted(mockk<Session> { every { id } returns "replacement" }, mockk<Session>())

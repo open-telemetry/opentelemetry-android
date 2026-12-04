@@ -7,7 +7,7 @@
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
 - Native crash reports keep the session active at capture even if its background context write
-  has not finished.
+  has not finished. Restarting the SDK in the same process switches tracking to the new session.
 
 ## Version 1.9.0 (2026-11-19)
 

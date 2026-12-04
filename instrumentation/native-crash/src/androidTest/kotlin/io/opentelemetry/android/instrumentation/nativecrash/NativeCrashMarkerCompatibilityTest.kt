@@ -17,6 +17,20 @@ import java.time.Instant
 @RunWith(AndroidJUnit4::class)
 class NativeCrashMarkerCompatibilityTest {
     @Test
+    fun nativeWriterKeepsTheCrashWhenTheSessionPropertyIsInvalid() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(context.cacheDir, "native-crash-session-property").apply { mkdirs() }
+        val store = FileNativeCrashStore(directory)
+        val longest = "x".repeat(4096 - "session.id=\n".length)
+        System.loadLibrary("otel_android_native_crash")
+        for ((property, expected) in listOf("session.id=$longest\n" to longest, "session.id=a\nb\n" to "", "other=x\n" to "")) {
+            NativeCrashJni.updateSession(property.toByteArray(Charsets.US_ASCII), false)
+            assertThat(NativeCrashTestJni.writeCrashMarker(store.crashRecordPath.path, 6, 1_000_000_000L, true)).isTrue()
+            assertThat(store.readCrashRecord()).isEqualTo(NativeCrashRecord(6, Instant.ofEpochSecond(1), expected))
+        }
+    }
+
+    @Test
     fun replayLeavesCurrentLaunchNativeMarkerUntouched() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(context.cacheDir, "native-crash-launch-compatibility").apply { deleteRecursively() }

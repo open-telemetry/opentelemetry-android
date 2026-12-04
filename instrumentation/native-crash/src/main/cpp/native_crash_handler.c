@@ -56,7 +56,7 @@ static atomic_flag handling_signal = ATOMIC_FLAG_INIT;
 // pointer transfers exclusive ownership, including when a signal interrupts a publisher.
 struct marker_session {
     size_t length;
-    char property[];
+    char property[MAX_SESSION_PROPERTY_BYTES];
 };
 
 _Static_assert(ATOMIC_POINTER_LOCK_FREE == 2, "Crash session handoff must be lock-free");
@@ -70,7 +70,7 @@ static struct marker_session *copy_session_property(JNIEnv *env, jbyteArray prop
     if (length <= 0 || length > MAX_SESSION_PROPERTY_BYTES) {
         return NULL;
     }
-    struct marker_session *session = malloc(sizeof(*session) + (size_t) length);
+    struct marker_session *session = calloc(1, sizeof(*session));
     if (session != NULL) {
         session->length = (size_t) length;
         (*env)->GetByteArrayRegion(env, property, 0, length, (jbyte *) session->property);
@@ -91,6 +91,30 @@ static void publish_marker_session(struct marker_session *session) {
 
 static struct marker_session *take_marker_session(void) {
     return atomic_exchange_explicit(&current_marker_session, NULL, memory_order_acq_rel);
+}
+
+static size_t checked_session_property_length(const struct marker_session *session) {
+    static const char prefix[] = "session.id=";
+    if (session == NULL) {
+        return 0;
+    }
+    size_t length = session->length;
+    if (length < sizeof(prefix) || length > sizeof(session->property) ||
+        session->property[length - 1] != '\n') {
+        return 0;
+    }
+    for (size_t i = 0; i < sizeof(prefix) - 1; ++i) {
+        if (session->property[i] != prefix[i]) {
+            return 0;
+        }
+    }
+    for (size_t i = sizeof(prefix) - 1; i < length - 1; ++i) {
+        unsigned char c = (unsigned char) session->property[i];
+        if (c < '!' || c > '~') {
+            return 0;
+        }
+    }
+    return length;
 }
 
 struct snapshot_capture_state {
@@ -194,9 +218,10 @@ static bool write_crash_marker_at(
     }
 
     static const char unknown_session[] = "session.id=\n";
+    size_t session_length = checked_session_property_length(session);
     bool complete = write_all(file_descriptor, marker, marker_length) &&
-        write_all(file_descriptor, session != NULL ? session->property : unknown_session,
-                  session != NULL ? session->length : sizeof(unknown_session) - 1) &&
+        write_all(file_descriptor, session_length != 0 ? session->property : unknown_session,
+                  session_length != 0 ? session_length : sizeof(unknown_session) - 1) &&
         fsync(file_descriptor) == 0;
     if (close(file_descriptor) != 0) {
         complete = false;
