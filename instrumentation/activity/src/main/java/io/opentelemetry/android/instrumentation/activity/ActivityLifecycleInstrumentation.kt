@@ -48,7 +48,7 @@ class ActivityLifecycleInstrumentation : AndroidInstrumentation {
 
         val app = (context as? Application) ?: (context.applicationContext as? Application) ?: return
 
-        startupTimer.start(openTelemetryRum.openTelemetry.getTracer(INSTRUMENTATION_SCOPE), openTelemetryRum.clock)
+        startupTimer.start(openTelemetryRum.openTelemetry.getTracer(INSTRUMENTATION_SCOPE), openTelemetryRum.androidClock)
         startupLifecycle =
             startupTimer.createLifecycleCallback().apply {
                 app.registerActivityLifecycleCallbacks(this)
