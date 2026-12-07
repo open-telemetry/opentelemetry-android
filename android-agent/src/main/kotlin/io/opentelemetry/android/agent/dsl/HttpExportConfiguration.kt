@@ -10,6 +10,8 @@ import io.opentelemetry.android.agent.connectivity.ClientTlsConnectivity
 import io.opentelemetry.android.agent.connectivity.Compression
 import io.opentelemetry.android.agent.connectivity.HttpEndpointConnectivity
 import io.opentelemetry.android.agent.connectivity.SSLContextConnectivity
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 /**
  * Type-safe config DSL that controls how HTTP export of telemetry should behave.
@@ -44,17 +46,68 @@ class HttpExportConfiguration internal constructor() {
      */
     var compression: Compression = Compression.GZIP
 
+    private var sslContextConnectivity: SSLContextConnectivity? = null
+
+    @OptIn(Incubating::class)
+    private var clientTlsConnectivity: ClientTlsConnectivity? = null
+
     /**
      * Default SSL context for all export requests.
      */
-    var sslContext: SSLContextConnectivity? = null
+    @Deprecated("Use the sslContext(sslContext, trustManager) function instead.")
+    var sslContext: SSLContextConnectivity?
+        get() = sslContextConnectivity
+
+        @Deprecated(
+            "Use the sslContext(sslContext, trustManager) function instead.",
+            ReplaceWith("sslContext(value.sslContext, value.sslX509TrustManager)"),
+        )
+        set(value) {
+            sslContextConnectivity = value
+        }
+
+    /**
+     * Sets the default SSL context and trust manager for all export requests.
+     */
+    @Incubating
+    fun sslContext(
+        sslContext: SSLContext,
+        trustManager: X509TrustManager,
+    ) {
+        sslContextConnectivity = SSLContextConnectivity(sslContext, trustManager)
+    }
+
+    /**
+     * Sets the client key and the certificate chain to use for verifying client
+     * for all requests when TLS is enabled.
+     *
+     * @param privateKeyPem client key PKCS8 in PEM format.
+     * @param certificatePem client certificate chain in PEM format.
+     */
+    @Incubating
+    fun clientTls(
+        privateKeyPem: ByteArray,
+        certificatePem: ByteArray,
+    ) {
+        clientTlsConnectivity = ClientTlsConnectivity(privateKeyPem, certificatePem)
+    }
 
     /**
      * Sets ths client key and the certificate chain to use for verifying client
      * for all requests when TLS is enabled.
      */
     @Incubating
-    var clientTls: ClientTlsConnectivity? = null
+    @Deprecated("Use the clientTls(privateKeyPem, certificatePem) function instead.")
+    var clientTls: ClientTlsConnectivity?
+        get() = clientTlsConnectivity
+
+        @Deprecated(
+            "Use the clientTls(privateKeyPem, certificatePem) function instead.",
+            ReplaceWith("clientTls(value.privateKeyPem, value.certificatePem)"),
+        )
+        set(value) {
+            clientTlsConnectivity = value
+        }
 
     private val spansConfig: EndpointConfiguration = EndpointConfiguration("")
     private val logsConfig: EndpointConfiguration = EndpointConfiguration("")
@@ -62,7 +115,7 @@ class HttpExportConfiguration internal constructor() {
 
     @OptIn(Incubating::class)
     internal fun validate() {
-        require(sslContext == null || clientTls == null) {
+        require(sslContextConnectivity == null || clientTlsConnectivity == null) {
             "sslContext and clientTls cannot be combined"
         }
     }
@@ -80,8 +133,8 @@ class HttpExportConfiguration internal constructor() {
             isFullUrl(spansConfig),
             resolveEndpointHeaders(spansConfig),
             chooseCompression(spansConfig.compression),
-            sslContext,
-            clientTls,
+            sslContextConnectivity,
+            clientTlsConnectivity,
         )
 
     internal fun logsEndpoint(): HttpEndpointConnectivity =
@@ -91,8 +144,8 @@ class HttpExportConfiguration internal constructor() {
             isFullUrl(logsConfig),
             resolveEndpointHeaders(logsConfig),
             chooseCompression(logsConfig.compression),
-            sslContext,
-            clientTls,
+            sslContextConnectivity,
+            clientTlsConnectivity,
         )
 
     internal fun metricsEndpoint(): HttpEndpointConnectivity =
@@ -102,8 +155,8 @@ class HttpExportConfiguration internal constructor() {
             isFullUrl(metricsConfig),
             resolveEndpointHeaders(metricsConfig),
             chooseCompression(metricsConfig.compression),
-            sslContext,
-            clientTls,
+            sslContextConnectivity,
+            clientTlsConnectivity,
         )
 
     private fun resolveEndpointHeaders(cfg: EndpointConfiguration): () -> Map<String, String> =

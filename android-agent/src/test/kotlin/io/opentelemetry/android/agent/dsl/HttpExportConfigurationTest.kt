@@ -51,8 +51,8 @@ internal class HttpExportConfigurationTest {
     @Test
     fun testConflictingTlsOptionsFailDuringConfiguration() {
         otelConfig.httpExport {
-            sslContext = SSLContextConnectivity(mockk(), mockk())
-            clientTls = ClientTlsConnectivity(byteArrayOf(1), byteArrayOf(2))
+            sslContext(mockk(), mockk())
+            clientTls(byteArrayOf(1), byteArrayOf(2))
         }
 
         assertThatThrownBy { otelConfig.validateExportConfiguration() }
@@ -245,7 +245,7 @@ internal class HttpExportConfigurationTest {
             otelConfig.exportConfig.apply {
                 baseUrl = url
                 baseHeaders = headers
-                sslContext = expectedSslContext
+                sslContext(expectedSslContext.sslContext, expectedSslContext.sslX509TrustManager)
             }
 
         config
@@ -259,6 +259,26 @@ internal class HttpExportConfigurationTest {
             .assertEndpointConfig("${url}v1/metrics", headers, Compression.GZIP, expectedSslContext)
     }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun testDeprecatedSslContextProperty() {
+        val expectedSslContext = SSLContextConnectivity(mockk(), mockk())
+        val config = otelConfig.exportConfig.apply { sslContext = expectedSslContext }
+
+        assertEquals(expectedSslContext, config.sslContext)
+        assertEquals(expectedSslContext, config.spansEndpoint().getSslContext())
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun testDeprecatedClientTlsProperty() {
+        val expectedClientTls = getTestClientTls()
+        val config = otelConfig.exportConfig.apply { clientTls = expectedClientTls }
+
+        assertEquals(expectedClientTls, config.clientTls)
+        assertEquals(expectedClientTls, config.spansEndpoint().getClientTls())
+    }
+
     @Test
     fun testClientTls() {
         val url = "http://localhost:4318/"
@@ -268,7 +288,7 @@ internal class HttpExportConfigurationTest {
             otelConfig.exportConfig.apply {
                 baseUrl = url
                 baseHeaders = headers
-                clientTls = expectedClientTls
+                clientTls(expectedClientTls.privateKeyPem, expectedClientTls.certificatePem)
             }
 
         config
@@ -292,8 +312,10 @@ internal class HttpExportConfigurationTest {
         assertEquals(expectedUrl, getUrl())
         assertEquals(expectedHeaders, getHeaders())
         assertEquals(expectedCompression, getCompression())
-        assertEquals(expectedSslContext, getSslContext())
-        assertEquals(expectedClientTls, getClientTls())
+        assertEquals(expectedSslContext?.sslContext, getSslContext()?.sslContext)
+        assertEquals(expectedSslContext?.sslX509TrustManager, getSslContext()?.sslX509TrustManager)
+        assertEquals(expectedClientTls?.privateKeyPem, getClientTls()?.privateKeyPem)
+        assertEquals(expectedClientTls?.certificatePem, getClientTls()?.certificatePem)
     }
 
     private fun getTestClientTls(): ClientTlsConnectivity {

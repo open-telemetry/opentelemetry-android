@@ -53,6 +53,7 @@ public final class io/opentelemetry/android/agent/dsl/EndpointConfiguration {
 }
 
 public final class io/opentelemetry/android/agent/dsl/HttpExportConfiguration {
+	public final fun clientTls ([B[B)V
 	public final fun getBaseHeaders ()Ljava/util/Map;
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getClientTls ()Lio/opentelemetry/android/agent/connectivity/ClientTlsConnectivity;
@@ -67,6 +68,7 @@ public final class io/opentelemetry/android/agent/dsl/HttpExportConfiguration {
 	public final fun setCompression (Lio/opentelemetry/android/agent/connectivity/Compression;)V
 	public final fun setSslContext (Lio/opentelemetry/android/agent/connectivity/SSLContextConnectivity;)V
 	public final fun spans (Lkotlin/jvm/functions/Function1;)V
+	public final fun sslContext (Ljavax/net/ssl/SSLContext;Ljavax/net/ssl/X509TrustManager;)V
 }
 
 public final class io/opentelemetry/android/agent/dsl/OpenTelemetryConfiguration {
