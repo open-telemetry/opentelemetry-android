@@ -3,14 +3,14 @@
 
 Status: development
 
-The ANR (Application Not Responding) instrumentation helps to detect
-when an application becomes unresponsive. This instrumentation functions
-by polling the UI thread once every second, verifying that the main UI
-thread is still active. If 5 consecutive checks fail, then an ANR condition
-has occurred, and telemetry will be generated.
+This instrumentation watches for main-thread stalls while the app is in the
+foreground. It posts callbacks to the main thread and waits up to one second
+for each response. After five consecutive timeouts, it records a `device.anr`
+event with the main thread's stack trace.
 
-The ANR instrumentation is only active when the application is in the
-foreground.
+Use these events to investigate main-thread stalls. Android reports system
+[Application Not Responding (ANR) errors](https://developer.android.com/topic/performance/anrs/diagnose-and-fix-anrs)
+under its own timeout rules.
 
 ## Telemetry
 
@@ -20,10 +20,9 @@ This instrumentation produces the following telemetry:
 
 * Type: Event
 * Name: `device.anr`
-* Description: This log event is created when this instrumentation detects an ANR.
-* Status: `ERROR` (always)
+* Description: The watchdog recorded a main-thread stall.
 * Attributes:
-  * `exception.stacktrace`: A string representation of the call stack of the main thread at the time of the ANR.
+  * `exception.stacktrace`: The main thread's call stack as a string when the stall was recorded.
     ([see semconv here](https://github.com/open-telemetry/semantic-conventions/blob/0b3babde7ff9f74b03a1a49adcdb319354d47d85/docs/attributes-registry/exception.md#exception-stacktrace))
 
 Note: This instrumentation supports additional user-configurable `AttributeExtractors` that
