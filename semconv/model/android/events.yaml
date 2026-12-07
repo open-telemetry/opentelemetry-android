@@ -154,6 +154,9 @@ groups:
     type: event
     name: device.anr
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that an Android application did not respond on the main thread.
   - id: event.device.power_save_mode.change

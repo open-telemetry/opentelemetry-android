@@ -25,8 +25,10 @@ import io.opentelemetry.context.Context
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.ThreadAttributes
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -52,6 +54,7 @@ internal class CrashReportIntegrationTest {
         openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns rule.openTelemetry
+                every { clock } returns Clock.getDefault()
             }
         instrumentation = CrashReporterInstrumentation()
     }
@@ -275,6 +278,27 @@ internal class CrashReportIntegrationTest {
     }
 
     @Test
+    fun `test additional attributes extractor preserves attribute types`() {
+        val extracted =
+            Attributes
+                .builder()
+                .put("string", "value")
+                .put("boolean", true)
+                .put("long", 42L)
+                .put("double", 1.5)
+                .put(AttributeKey.stringArrayKey("strings"), listOf("a", "b"))
+                .put(AttributeKey.booleanArrayKey("booleans"), listOf(true, false))
+                .put(AttributeKey.longArrayKey("longs"), listOf(1L, 2L))
+                .put(AttributeKey.doubleArrayKey("doubles"), listOf(1.5, 2.5))
+                .build()
+        instrumentation.addAttributesExtractor { _, _ -> extracted }
+
+        val log = simulateUncaughtException(IllegalArgumentException())
+
+        assertThat(log.attributes.asMap()).containsAllEntriesOf(extracted.asMap())
+    }
+
+    @Test
     fun `test stackoverflow behavior`() {
         val maxDepth = 1_000
         val extraDepth = 200
@@ -355,6 +379,7 @@ internal class CrashReportIntegrationTest {
         val rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns rule.openTelemetry
+                every { clock } returns Clock.getDefault()
             }
         instrumentation.install(context, rum)
         val handler = checkNotNull(Thread.getDefaultUncaughtExceptionHandler())

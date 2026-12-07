@@ -9,10 +9,12 @@ import android.os.Handler
 import android.os.Looper
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
-import io.opentelemetry.api.OpenTelemetry
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.OpenTelemetry
 import java.util.concurrent.ScheduledExecutorService
 
 /** Entrypoint for installing the ANR (application not responding) detection instrumentation.  */
+@OptIn(ExperimentalApi::class)
 internal class AnrDetector(
     private val additionalExtractors: List<EventAttributesExtractor<Array<StackTraceElement>>>,
     private val mainLooper: Looper,
@@ -30,7 +32,7 @@ internal class AnrDetector(
      */
     fun start() {
         val uiHandler = Handler(mainLooper)
-        val anrLogger = openTelemetry.logsBridge.get("io.opentelemetry.anr")
+        val anrLogger = openTelemetry.loggerProvider.getLogger("io.opentelemetry.anr")
         val anrWatcher = AnrWatcher(uiHandler, mainLooper.thread, anrLogger, additionalExtractors)
 
         val listener = AnrDetectorToggler(anrWatcher, scheduler)
