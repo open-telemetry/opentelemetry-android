@@ -20,7 +20,7 @@ detekt = "1.23.8"
 binaryCompatValidator = "0.18.2"
 fragment = "1.9.1"
 koverGradlePlugin = "0.9.11"
-openTelemetryProto = "1.11.1-alpha"
+openTelemetryProto = "1.12.0-alpha"
 protobufKotlin = "4.36.2"
 weaver = "0.29.0"
 
