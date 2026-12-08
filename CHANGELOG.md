@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 📣 Migration notes
+
+- The minimum supported Android API level is now 24, up from 23, matching the default `minSdk`
+  of AndroidX libraries. See [UPGRADING.md](UPGRADING.md).
+- The minimum supported Kotlin version is now 2.2, up from 2.1. Published modules are compiled
+  with Kotlin API and language version 2.2 and depend on `kotlin-stdlib` 2.2.0. The
+  `coroutines-library` minimum stays at 2.3. See [UPGRADING.md](UPGRADING.md).
+
 ### 🛠️ Bug fixes
 
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead

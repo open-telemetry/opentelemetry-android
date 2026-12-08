@@ -7,7 +7,6 @@ package io.opentelemetry.android.instrumentation.slowrendering
 
 import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.mockk.Called
 import io.mockk.MockKAnnotations
 import io.mockk.Runs
 import io.mockk.every
@@ -73,23 +72,6 @@ class SlowRenderingInstrumentationTest {
         assertThat(slowRenderingInstrumentation.slowRenderingDetectionPollInterval).isEqualTo(
             Duration.ofSeconds(1),
         )
-    }
-
-    @Config(sdk = [23])
-    @Test
-    fun `Not installing instrumentation on devices with API level lower than 24`() {
-        val openTelemetryRum = mockk<OpenTelemetryRum>()
-        every { openTelemetryRum.openTelemetry } returns openTelemetry
-        every { openTelemetryRum.sessionProvider } returns mockk()
-        every { openTelemetryRum.clock } returns Clock.getDefault()
-        slowRenderingInstrumentation.install(application, openTelemetryRum)
-
-        verify {
-            application wasNot Called
-        }
-        verify {
-            openTelemetry wasNot Called
-        }
     }
 
     @Config(sdk = [24, 25])
