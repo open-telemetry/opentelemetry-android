@@ -5,36 +5,41 @@ on:
     # every 8 hours at 41 past
     - cron: "41 */8 * * *"
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   stale:
     permissions:
-      issues: write         # for actions/stale to close stale issues
-      pull-requests: write  # for actions/stale to close stale PRs
+      contents: read        # for actions/checkout
+      issues: write         # for labels and closing stale issues
+      pull-requests: write  # for labels and closing stale PRs
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Review comments on fork PRs cannot change labels with their event token.
+      - name: Reconcile comments before closing stale items
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/reconcile-stale-labels.sh
+
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           days-before-stale: 21
           days-before-close: 14
-          only-labels: "needs author feedback"
-          # PRs in this state are explicitly unstaled by
-          # remove-needs-author-feedback.yaml when the author replies. Keeping the
-          # stale label in place on other updates avoids the stale/unstale loop
-          # that prevents old PRs from ever reaching auto-close.
-          remove-pr-stale-when-updated: false
+          any-of-issue-labels: "needs author feedback,stale"
+          remove-stale-when-updated: true
           stale-issue-label: stale
-          stale-issue-message: >
-            This has been automatically marked as stale because it has been marked
-            as needing author feedback and has not had any activity for 21 days.
-            It will be closed automatically if there is no response from the author
-            within 14 additional days from this comment.
+          stale-issue-message: >-
+            This has been automatically marked as stale after 21 days of inactivity
+            while waiting for author feedback. It will be closed automatically
+            after 14 more days without activity.
           stale-pr-label: stale
-          stale-pr-message: >
-            This has been automatically marked as stale because it has been marked
-            as needing author feedback and has not had any activity for 21 days.
-            It will be closed automatically if there is no response from the author
-            within 14 additional days from this comment.
+          stale-pr-message: >-
+            This has been automatically marked as stale after 21 days of inactivity.
+            It will be closed automatically after 14 more days without activity.
+          operations-per-run: 1000
