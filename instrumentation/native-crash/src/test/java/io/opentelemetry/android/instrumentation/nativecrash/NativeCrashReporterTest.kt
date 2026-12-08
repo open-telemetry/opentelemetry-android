@@ -83,19 +83,20 @@ class NativeCrashReporterTest {
     }
 
     @Test
-    fun `installs capture before replay without replacing the previous context`() = checkCaptureBeforeReplay(false)
-
-    @Test
-    fun `queued replay leaves the previous crash for the replacement SDK`() = checkCaptureBeforeReplay(true)
-
-    private fun checkCaptureBeforeReplay(restartBeforeReplay: Boolean) {
+    fun `installs capture before replay without replacing the previous context`() {
         val storage = NativeCrashStorage(tempDir)
         val store = storage.currentStore
         val previousStore = FileNativeCrashStore(tempDir)
         writeMarker(signalNumber = 11, timestampNanos = 1_783_598_400_000_000_000L)
         writeContext(crashContext("crashed"))
-        val context = mockk<Context>(relaxed = true)
-        every { context.applicationContext } returns context
+        val packageManager = mockk<PackageManager>()
+        val applicationContext = mockk<Context>()
+        val context = mockk<Context>()
+        every { context.applicationContext } returns applicationContext
+        every { applicationContext.packageManager } returns packageManager
+        every { applicationContext.packageName } returns "test.app"
+        every { packageManager.getPackageInfo("test.app", 0) } throws
+            PackageManager.NameNotFoundException()
         var queuedTask: Runnable? = null
         var queuedReplay: Runnable? = null
         var storeCreated = false
@@ -106,7 +107,7 @@ class NativeCrashReporterTest {
                     storeCreated = true
                     storage
                 },
-                capture = NativeCrashCapture { task -> queuedTask = task },
+                executor = { task -> queuedTask = task },
                 replayExecutor = { task -> queuedReplay = task },
                 signalHandlerInstaller = { markerPath, snapshotPath ->
                     assertThat(markerPath).isEqualTo(store.crashRecordPath)
@@ -120,8 +121,7 @@ class NativeCrashReporterTest {
                 },
             )
 
-        val firstRum = fakeRum()
-        instrumentation.install(context, firstRum)
+        instrumentation.install(context, fakeRum())
 
         assertThat(storeCreated).isFalse()
         assertThat(signalHandlerInstalled).isFalse()
@@ -132,14 +132,6 @@ class NativeCrashReporterTest {
 
         assertThat(storeCreated).isTrue()
         assertThat(signalHandlerInstalled).isTrue()
-        if (restartBeforeReplay) {
-            instrumentation.uninstall(context, firstRum)
-            queuedReplay!!.run()
-            assertThat(previousStore.readCrashRecord()).isNotNull()
-            assertThat(otelTesting.logRecords).isEmpty()
-            instrumentation.install(context, fakeRum())
-            queuedTask!!.run()
-        }
         queuedReplay!!.run()
         assertThat(
             otelTesting.logRecords
@@ -174,7 +166,7 @@ class NativeCrashReporterTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storageFor(store) },
-                capture = NativeCrashCapture(directExecutor),
+                executor = directExecutor,
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { _, _ ->
                     signalHandlerInstalled = true
@@ -227,7 +219,6 @@ class NativeCrashReporterTest {
                 },
             )
 
-        assertThat(installer.prepare(marker)).isTrue()
         assertThat(installer.install(marker, snapshot)).isTrue()
         assertThat(loadedLibrary).isEqualTo("otel_android_native_crash")
         assertThat(installedPath).isEqualTo(marker.absolutePath)
@@ -245,7 +236,7 @@ class NativeCrashReporterTest {
                 nativeInstall = { _, _ -> true },
             )
 
-        assertThat(installer.prepare(marker)).isFalse()
+        assertThat(installer.install(marker, File(tempDir, "snapshot"))).isFalse()
         assertThat(libraryLoaded).isFalse()
     }
 
@@ -259,7 +250,7 @@ class NativeCrashReporterTest {
                 nativeInstall = { _, _ -> true },
             )
 
-        assertThat(installer.prepare(marker)).isFalse()
+        assertThat(installer.install(marker, File(tempDir, "snapshot"))).isFalse()
         verify {
             Log.w(
                 any<String>(),
@@ -298,7 +289,7 @@ class NativeCrashReporterTest {
                     assertThat(actualContext).isSameAs(applicationContext)
                     storage
                 },
-                capture = NativeCrashCapture(directExecutor),
+                executor = directExecutor,
                 replayExecutor = { replay = it },
                 signalHandlerInstaller = { markerPath, snapshotPath ->
                     installedMarkerPath = markerPath
@@ -335,7 +326,7 @@ class NativeCrashReporterTest {
         val failure = java.io.IOException("unavailable directory")
         NativeCrashInstrumentation(
             storageFactory = { throw failure },
-            capture = NativeCrashCapture(directExecutor),
+            executor = directExecutor,
             replayExecutor = { error("Replay must not run") },
             signalHandlerInstaller = { _, _ -> error("Capture must not run") },
         ).install(context, fakeRum())
@@ -357,7 +348,7 @@ class NativeCrashReporterTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storageFor(store) },
-                capture = NativeCrashCapture(directExecutor),
+                executor = directExecutor,
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { _, _ -> false },
             )
@@ -1042,7 +1033,7 @@ class NativeCrashRecoveryTest {
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storage },
-                capture = NativeCrashCapture(directExecutor),
+                executor = directExecutor,
                 replayExecutor = directExecutor,
                 signalHandlerInstaller = { markerPath, snapshotPath ->
                     assertThat(markerPath).isEqualTo(current.crashRecordPath)
