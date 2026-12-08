@@ -11,17 +11,22 @@ import io.opentelemetry.android.semconv.events.WebsocketErrorEvent
 import io.opentelemetry.android.semconv.events.WebsocketMessageEvent
 import io.opentelemetry.android.semconv.events.WebsocketOpenEvent
 import io.opentelemetry.api.OpenTelemetry
-import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.logs.Logger
-import io.opentelemetry.semconv.HttpAttributes
-import io.opentelemetry.semconv.NetworkAttributes
-import io.opentelemetry.semconv.ServerAttributes
-import io.opentelemetry.semconv.UrlAttributes
+import io.opentelemetry.kotlin.NoopOpenTelemetry
+import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.logging.Logger
+import io.opentelemetry.kotlin.semconv.HttpAttributes
+import io.opentelemetry.kotlin.semconv.IncubatingApi
+import io.opentelemetry.kotlin.semconv.NetworkAttributes
+import io.opentelemetry.kotlin.semconv.ServerAttributes
+import io.opentelemetry.kotlin.semconv.UrlAttributes
+import io.opentelemetry.kotlin.toOtelKotlinApi
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 
+@OptIn(IncubatingApi::class)
 class WebsocketListenerWrapper(
     private val delegate: WebSocketListener,
 ) : WebSocketListener() {
@@ -30,8 +35,10 @@ class WebsocketListenerWrapper(
         code: Int,
         reason: String,
     ) {
-        val attributes = extractAttributes(webSocket)
-        WebsocketCloseEvent().emit(logger, attributes)
+        val request = webSocket.request()
+        WebsocketCloseEvent().emit(logger) {
+            setWebsocketAttributes(request)
+        }
         delegate.onClosed(webSocket, code, reason)
     }
 
@@ -39,8 +46,10 @@ class WebsocketListenerWrapper(
         webSocket: WebSocket,
         response: Response,
     ) {
-        val attributes = extractAttributes(webSocket)
-        WebsocketOpenEvent().emit(logger, attributes)
+        val request = webSocket.request()
+        WebsocketOpenEvent().emit(logger) {
+            setWebsocketAttributes(request)
+        }
         delegate.onOpen(webSocket, response)
     }
 
@@ -48,11 +57,13 @@ class WebsocketListenerWrapper(
         webSocket: WebSocket,
         text: String,
     ) {
-        val attributes = extractAttributes(webSocket)
+        val request = webSocket.request()
         WebsocketMessageEvent(
             websocketMessageSize = text.length.toLong(),
             websocketMessageType = WebsocketMessageTypeValues.TEXT.value,
-        ).emit(logger, attributes)
+        ).emit(logger) {
+            setWebsocketAttributes(request)
+        }
         delegate.onMessage(webSocket, text)
     }
 
@@ -60,11 +71,13 @@ class WebsocketListenerWrapper(
         webSocket: WebSocket,
         bytes: ByteString,
     ) {
-        val attributes = extractAttributes(webSocket)
+        val request = webSocket.request()
         WebsocketMessageEvent(
             websocketMessageSize = bytes.size.toLong(),
             websocketMessageType = WebsocketMessageTypeValues.BYTES.value,
-        ).emit(logger, attributes)
+        ).emit(logger) {
+            setWebsocketAttributes(request)
+        }
         delegate.onMessage(webSocket, bytes)
     }
 
@@ -73,32 +86,26 @@ class WebsocketListenerWrapper(
         t: Throwable,
         response: Response?,
     ) {
-        val attributes = extractAttributes(webSocket)
-        WebsocketErrorEvent().emit(logger, attributes)
+        val request = webSocket.request()
+        WebsocketErrorEvent().emit(logger) {
+            setWebsocketAttributes(request)
+        }
         delegate.onFailure(webSocket, t, response)
     }
 
-    private fun extractAttributes(socket: WebSocket): Attributes =
-        Attributes
-            .builder()
-            .apply {
-                val request = socket.request()
-                put(NetworkAttributes.NETWORK_PROTOCOL_NAME, "websocket")
-                put(HttpAttributes.HTTP_REQUEST_METHOD, request.method)
-                put(UrlAttributes.URL_FULL, request.url.toString())
-                put(ServerAttributes.SERVER_ADDRESS, request.url.host)
-                put(NetworkAttributes.NETWORK_PEER_PORT, request.url.port.toLong())
-            }.build()
+    private fun AttributesMutator.setWebsocketAttributes(request: Request) {
+        setStringAttribute(NetworkAttributes.NETWORK_PROTOCOL_NAME, "websocket")
+        setStringAttribute(HttpAttributes.HTTP_REQUEST_METHOD, request.method)
+        setStringAttribute(UrlAttributes.URL_FULL, request.url.toString())
+        setStringAttribute(ServerAttributes.SERVER_ADDRESS, request.url.host)
+        setLongAttribute(NetworkAttributes.NETWORK_PEER_PORT, request.url.port.toLong())
+    }
 
     companion object {
         private const val SCOPE = "io.opentelemetry.websocket.events"
 
         private val noopLogger: Logger =
-            OpenTelemetry
-                .noop()
-                .logsBridge
-                .loggerBuilder(SCOPE)
-                .build()
+            NoopOpenTelemetry.loggerProvider.getLogger(SCOPE)
 
         @Volatile
         private var logger: Logger = noopLogger
@@ -106,9 +113,10 @@ class WebsocketListenerWrapper(
         @JvmStatic
         fun configure(openTelemetry: OpenTelemetry) {
             logger =
-                openTelemetry.logsBridge
-                    .loggerBuilder(SCOPE)
-                    .build()
+                openTelemetry
+                    .toOtelKotlinApi()
+                    .loggerProvider
+                    .getLogger(SCOPE)
         }
 
         @JvmStatic

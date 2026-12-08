@@ -265,18 +265,27 @@ groups:
     type: event
     name: websocket.close
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket closed.
   - id: event.websocket.error
     type: event
     name: websocket.error
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket failed.
   - id: event.websocket.message
     type: event
     name: websocket.message
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket message was received.
     attributes:
@@ -288,5 +297,8 @@ groups:
     type: event
     name: websocket.open
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket opened.
