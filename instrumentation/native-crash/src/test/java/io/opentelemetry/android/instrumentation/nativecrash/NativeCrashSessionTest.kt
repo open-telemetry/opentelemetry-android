@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class NativeCrashSessionTest {
@@ -107,6 +108,36 @@ class NativeCrashSessionTest {
         }
         assertThat(installedB.await(5, TimeUnit.SECONDS)).isTrue()
         assertThat(disk.readContext()?.sessionId).isEqualTo("B")
+    }
+
+    @Test
+    fun `capture and replay workers exit when idle and can restart`() {
+        val workers = LinkedBlockingQueue<Thread>()
+        val disk = storage.currentStore
+        val testStorage =
+            mockk<NativeCrashStorage> {
+                every { currentStore } returns disk
+                every { replayPreviousCrashes(any()) } answers { workers += Thread.currentThread() }
+            }
+        val instrumentation =
+            NativeCrashInstrumentation(
+                storageFactory = { testStorage },
+                signalHandlerInstaller = { _, _ -> workers.add(Thread.currentThread()) },
+            )
+
+        for (id in listOf("A", "B")) {
+            val rum = Sessions(id).rum
+            instrumentation.install(context, rum)
+            val capture = requireNotNull(workers.poll(5, TimeUnit.SECONDS))
+            val replay = requireNotNull(workers.poll(5, TimeUnit.SECONDS))
+            instrumentation.uninstall(context, rum)
+
+            assertThat(capture).isNotSameAs(replay)
+            val observed = listOf(capture, replay)
+            observed.forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
+            assertThat(observed.filter(Thread::isAlive)).isEmpty()
+            assertThat(disk.readContext()?.sessionId).isEqualTo(id)
+        }
     }
 
     @Test

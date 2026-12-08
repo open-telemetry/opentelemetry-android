@@ -47,7 +47,9 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Properties
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /** Entry point for replaying native crashes captured by a previous app process. */
@@ -58,7 +60,7 @@ class NativeCrashInstrumentation internal constructor(
     },
     private val executor: Executor = captureExecutor,
     private val signalHandlerInstaller: NativeSignalHandlerInstaller = JniNativeSignalHandlerInstaller(),
-    private val replayExecutor: Executor = Executors.newSingleThreadExecutor(),
+    private val replayExecutor: Executor = newSerialExecutor(),
 ) : AndroidInstrumentation {
     private val installedObserver = AtomicReference<NativeCrashSessionObserver?>()
 
@@ -120,7 +122,10 @@ class NativeCrashInstrumentation internal constructor(
 
     private companion object {
         // An old write already in progress must finish before the next install writes its context.
-        val captureExecutor: Executor = Executors.newSingleThreadExecutor()
+        val captureExecutor = newSerialExecutor()
+
+        // Drain the queue in order, then let the worker exit rather than keeping an idle thread.
+        fun newSerialExecutor(): Executor = ThreadPoolExecutor(0, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
     }
 }
 
