@@ -10,22 +10,10 @@ permissions: {}
 jobs:
   stale:
     permissions:
-      contents: read        # for actions/checkout
       issues: write         # for labels and closing stale issues
       pull-requests: write  # for labels and closing stale PRs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Review comments on fork PRs cannot change labels with their event token.
-      - name: Reconcile comments before closing stale items
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/reconcile-stale-labels.sh
-
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
