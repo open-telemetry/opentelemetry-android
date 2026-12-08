@@ -15,7 +15,6 @@ import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.semconv.HttpAttributes
-import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.NetworkAttributes
 import io.opentelemetry.kotlin.semconv.ServerAttributes
 import io.opentelemetry.kotlin.semconv.UrlAttributes
@@ -26,7 +25,6 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 
-@OptIn(IncubatingApi::class)
 class WebsocketListenerWrapper(
     private val delegate: WebSocketListener,
 ) : WebSocketListener() {
