@@ -202,6 +202,12 @@ are installed automatically.
 
 The [View click instrumentation](./instrumentation/view-click/README.md) is optional and must be added separately.
 
+### Configuration
+
+Use the `instrumentations` block in the [agent initialization example](#agent-initialization)
+to configure supported instrumentations. For options exposed by an automatically discovered
+instrumentation, see [service-loaded configuration](./docs/WRITING_INSTRUMENTATION.md#service-loaded-configuration).
+
 ## Additional Documentation
 
 See the following pages for details about the related topics:
