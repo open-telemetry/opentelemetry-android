@@ -534,7 +534,7 @@ static bool install_for_path(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_installWithSession(
+Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_configureCapture(
     JNIEnv *environment,
     jclass native_crash_jni,
     jstring marker_path,
@@ -542,7 +542,11 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_install
     jbyteArray session_property) {
     (void) native_crash_jni;
     if (marker_path == NULL) {
-        return JNI_FALSE;
+        if (snapshot_path != NULL) {
+            return JNI_FALSE;
+        }
+        publish_marker_session(copy_session_property(environment, session_property));
+        return JNI_TRUE;
     }
 
     jsize path_length = (*environment)->GetStringUTFLength(environment, marker_path);
@@ -574,15 +578,6 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_install
     }
     (*environment)->ReleaseStringUTFChars(environment, marker_path, path);
     return installed ? JNI_TRUE : JNI_FALSE;
-}
-
-JNIEXPORT void JNICALL
-Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashJni_updateSession(
-    JNIEnv *environment, jclass native_crash_jni, jbyteArray session_property, jboolean verify_binding_only) {
-    (void) native_crash_jni;
-    if (!verify_binding_only) {
-        publish_marker_session(copy_session_property(environment, session_property));
-    }
 }
 
 #ifdef OTEL_NATIVE_CRASH_TESTING
@@ -697,8 +692,7 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashTestJni_wri
     jclass native_crash_test_jni,
     jstring marker_path,
     jint signal_number,
-    jlong timestamp_epoch_nanos,
-    jboolean take_current_session) {
+    jlong timestamp_epoch_nanos) {
     (void) native_crash_test_jni;
     if (marker_path == NULL || signal_number <= 0 || timestamp_epoch_nanos <= 0) {
         return JNI_FALSE;
@@ -716,7 +710,7 @@ Java_io_opentelemetry_android_instrumentation_nativecrash_NativeCrashTestJni_wri
 
     char test_crash_record_path[PATH_MAX];
     char test_temporary_crash_record_path[PATH_MAX];
-    struct marker_session *session = take_current_session ? take_marker_session() : NULL;
+    struct marker_session *session = take_marker_session();
     bool written =
         build_crash_record_paths(
             path,

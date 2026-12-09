@@ -146,8 +146,7 @@ internal fun interface NativeSignalHandlerInstaller {
     fun prepare(crashRecordPath: File): Boolean = true
 
     fun install(
-        crashRecordPath: File,
-        crashSnapshotPath: File,
+        store: NativeCrashStore,
         sessionId: String?,
     ): Boolean
 
@@ -156,9 +155,7 @@ internal fun interface NativeSignalHandlerInstaller {
 
 internal class JniNativeSignalHandlerInstaller(
     private val loadLibrary: (String) -> Unit = System::loadLibrary,
-    private val nativeInstall: (String, String, ByteArray?) -> Boolean = NativeCrashJni::installWithSession,
-    private val nativeUpdate: (ByteArray?, Boolean) -> Unit = NativeCrashJni::updateSession,
-    private val encodeSession: (String?) -> ByteArray = ::sessionMarkerProperty,
+    private val configureCapture: (String?, String?, ByteArray?) -> Boolean = NativeCrashJni::configureCapture,
 ) : NativeSignalHandlerInstaller {
     @Volatile
     override var isInstalled = false
@@ -170,8 +167,6 @@ internal class JniNativeSignalHandlerInstaller(
         }
         return runCatching {
             loadLibrary(NATIVE_LIBRARY_NAME)
-            // Resolve the update entry point before enabling capture, without touching a live handler.
-            nativeUpdate(null, true)
             true
         }.onFailure { error ->
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to load native crash signal handler", error)
@@ -179,23 +174,24 @@ internal class JniNativeSignalHandlerInstaller(
     }
 
     override fun install(
-        crashRecordPath: File,
-        crashSnapshotPath: File,
+        store: NativeCrashStore,
         sessionId: String?,
     ): Boolean =
         runCatching {
-            nativeInstall(crashRecordPath.absolutePath, crashSnapshotPath.absolutePath, propertyOrNull(sessionId)).also {
+            configureCapture(store.crashRecordPath.absolutePath, store.crashSnapshotPath.absolutePath, propertyOrNull(sessionId)).also {
                 if (it) isInstalled = true
             }
         }.onFailure { error ->
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to install native crash signal handler", error)
         }.getOrDefault(false)
 
-    override fun updateSession(sessionId: String) = nativeUpdate(propertyOrNull(sessionId), false)
+    override fun updateSession(sessionId: String) {
+        configureCapture(null, null, propertyOrNull(sessionId))
+    }
 
     private fun propertyOrNull(sessionId: String?): ByteArray? =
         try {
-            encodeSession(sessionId)
+            sessionMarkerProperty(sessionId)
         } catch (_: OutOfMemoryError) {
             // A null update clears the old ID without allocating or throwing out of the session callback.
             null
@@ -219,8 +215,9 @@ internal class NativeCrashSessionObserver(
     private var store: NativeCrashStore? = null,
     private var crashContext: NativeCrashContext? = null,
     private val executor: Executor,
-    private var handler: NativeSignalHandlerInstaller? = null,
 ) : SessionObserver {
+    private var handler: NativeSignalHandlerInstaller? = null
+
     @Volatile var active = true
         private set
     private var latestSession: String? = null
@@ -318,7 +315,7 @@ internal class NativeCrashSessionObserver(
         synchronized(this) {
             if (!active) return false
             val id = latestSession ?: crashContext?.sessionId
-            val installed = installer.install(target.crashRecordPath, target.crashSnapshotPath, id)
+            val installed = installer.install(target, id)
             if (installed) handler = installer
             return installed
         }
