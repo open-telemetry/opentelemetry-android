@@ -61,18 +61,26 @@ automatically.
 
 ### Configuration
 
-You can configure the automatic instrumentation by using the setters
-from
-the [OkHttpInstrumentation](library/src/main/java/io/opentelemetry/instrumentation/library/okhttp/OkHttpInstrumentation.kt)
-instance provided via the AndroidInstrumentationLoader as shown below:
+To configure automatic instrumentation, get the
+[OkHttpInstrumentation](library/src/main/java/io/opentelemetry/instrumentation/library/okhttp/OkHttpInstrumentation.kt)
+instance from the RUM builder's instrumentation loader. Apply your settings before calling
+`build()` on the same builder.
 
 ```java
-OkHttpInstrumentation instrumentation = AndroidInstrumentationLoader.getInstrumentation(OkHttpInstrumentation.class);
+import io.opentelemetry.android.OpenTelemetryRum;
+import io.opentelemetry.android.OpenTelemetryRumBuilder;
+import io.opentelemetry.android.RumBuilder;
+import io.opentelemetry.instrumentation.library.okhttp.OkHttpInstrumentation;
+import java.util.Collections;
 
-// Call `instrumentation` setters.
+OpenTelemetryRumBuilder builder = RumBuilder.builder(context);
+OkHttpInstrumentation instrumentation =
+    builder.getInstrumentationLoader().getByType(OkHttpInstrumentation.class);
+if (instrumentation != null) {
+    instrumentation.setCapturedRequestHeaders(Collections.singletonList("Accept"));
+}
+OpenTelemetryRum rum = builder.build();
 ```
 
-> [!NOTE]
-> You must make sure to apply any configurations **before** initializing your OpenTelemetryRum
-> instance (i.e. calling OpenTelemetryRum.builder()...build()). Otherwise your configs won't be
-> taken into account during the RUM initialization process.
+If you use `OpenTelemetryRumInitializer`, see
+[service-loaded configuration](../../docs/WRITING_INSTRUMENTATION.md#service-loaded-configuration).
