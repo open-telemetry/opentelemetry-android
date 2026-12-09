@@ -61,8 +61,10 @@ fun replaceSession(rum: OpenTelemetryRum): Boolean {
 }
 ```
 
-If another session transition is in progress, the call returns `false`. Retry after it completes
-if the app still needs to start a new session.
+If another session transition is in progress, `startNewSession()` returns `false`. Retry after
+that transition completes if the app still needs a new session. The helper also returns `false`
+when passed an instance without the incubating API. With a custom session provider,
+`startNewSession()` throws `IllegalStateException`.
 
 ## Installation
 
