@@ -5,9 +5,8 @@
 
 package io.opentelemetry.android.internal.services.storage
 
-import io.opentelemetry.android.internal.services.Service
 import java.io.File
 
-internal interface CacheStorage : Service {
+internal interface CacheStorage : AutoCloseable {
     val cacheDir: File
 }

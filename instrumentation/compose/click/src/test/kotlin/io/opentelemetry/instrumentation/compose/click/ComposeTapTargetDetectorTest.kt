@@ -9,6 +9,7 @@ package io.opentelemetry.instrumentation.compose.click
 
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.compose.runtime.collection.mutableVectorOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.MockKAnnotations
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
+import io.mockk.mockk
 import io.mockk.mockkClass
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -141,6 +143,80 @@ internal class ComposeTapTargetDetectorTest {
         val actual =
             composeTapTargetDetector.findTapTarget(composeView, motionEvent.x, motionEvent.y)
         assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `preserve matched target when subsequent compose view misses`() {
+        val parentView = mockk<ViewGroup>()
+        val firstComposeView = composeView
+        val secondComposeView = mockkClass(AndroidComposeView::class)
+
+        every { parentView.childCount } returns 2
+        every { parentView.getChildAt(0) } returns firstComposeView
+        every { parentView.getChildAt(1) } returns secondComposeView
+        every { firstComposeView.childCount } returns 0
+        every { secondComposeView.childCount } returns 0
+
+        val hitNode: LayoutNode =
+            createMockLayoutNode(
+                targetX = 250f,
+                targetY = 50f,
+                id = 101,
+                hit = true,
+                clickable = true,
+                useDescription = true,
+            )
+        val missNode: LayoutNode =
+            createMockLayoutNode(
+                targetX = 250f,
+                targetY = 50f,
+                id = 102,
+                hit = false,
+                clickable = true,
+                useDescription = true,
+            )
+        every { firstComposeView.root } returns hitNode
+        every { secondComposeView.root } returns missNode
+
+        val actual = composeTapTargetDetector.findTapTarget(parentView, 250f, 50f)
+        assertThat(actual).isEqualTo(hitNode)
+    }
+
+    @Test
+    fun `update matched target when subsequent compose view hits`() {
+        val parentView = mockk<ViewGroup>()
+        val firstComposeView = composeView
+        val secondComposeView = mockkClass(AndroidComposeView::class)
+
+        every { parentView.childCount } returns 2
+        every { parentView.getChildAt(0) } returns firstComposeView
+        every { parentView.getChildAt(1) } returns secondComposeView
+        every { firstComposeView.childCount } returns 0
+        every { secondComposeView.childCount } returns 0
+
+        val firstHitNode: LayoutNode =
+            createMockLayoutNode(
+                targetX = 250f,
+                targetY = 50f,
+                id = 101,
+                hit = true,
+                clickable = true,
+                useDescription = true,
+            )
+        val secondHitNode: LayoutNode =
+            createMockLayoutNode(
+                targetX = 250f,
+                targetY = 50f,
+                id = 102,
+                hit = true,
+                clickable = true,
+                useDescription = true,
+            )
+        every { firstComposeView.root } returns firstHitNode
+        every { secondComposeView.root } returns secondHitNode
+
+        val actual = composeTapTargetDetector.findTapTarget(parentView, 250f, 50f)
+        assertThat(actual).isEqualTo(secondHitNode)
     }
 
     private fun createMockLayoutNode(

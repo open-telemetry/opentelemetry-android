@@ -151,6 +151,19 @@ val otelJavaApi = otelRum.openTelemetry
 val otelKotlinApi = otelRum.openTelemetryKotlin
 ```
 
+### gRPC export
+
+HTTP is the default. To use gRPC, replace `httpExport` in the initialization block with:
+
+```kotlin
+grpcExport {
+    baseUrl = "http://10.0.2.2:4317"
+    baseHeaders = mapOf("foo" to "bar")
+}
+```
+
+The gRPC API requires `@OptIn(Incubating::class)`.
+
 ### Dynamic export headers
 
 For authentication tokens that change during the app's lifetime, configure a header supplier inside
@@ -201,6 +214,12 @@ Instrumentations are detected at runtime via the classpath, and
 are installed automatically.
 
 The [View click instrumentation](./instrumentation/view-click/README.md) is optional and must be added separately.
+
+### Configuration
+
+Use the `instrumentations` block in the [agent initialization example](#agent-initialization)
+to configure supported instrumentations. For options exposed by an automatically discovered
+instrumentation, see [service-loaded configuration](./docs/WRITING_INSTRUMENTATION.md#service-loaded-configuration).
 
 ## Additional Documentation
 

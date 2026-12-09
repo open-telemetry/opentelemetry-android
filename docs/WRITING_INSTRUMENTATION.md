@@ -133,21 +133,18 @@ RUM initialization. So the configuration is read once per RUM initialization.
 
 #### Service-Loaded Configuration
 
-When you need to configure autoloaded `AndroidInstrumentation` classes before
-they are installed, you can build custom instances of 
+To configure an automatically discovered `AndroidInstrumentation` before it is
+installed, implement
 [`InstrumentationConfigurator`](../instrumentation/android-instrumentation/src/main/java/io/opentelemetry/android/instrumentation/InstrumentationConfigurator.kt).
-
-These will be automatically found on the classpath at runtime and will be 
-invoked prior to installation. A configurator is matched to an instrumentation by `instrumentationName`, 
-which must equal the target instrumentation's `AndroidInstrumentation.name`. There can be multiple
-configurators for any `AndroidInstrumentation`.
+Set `instrumentationType` to the instrumentation's concrete class. Multiple
+configurators can target the same class.
 
 Configurators must be annotated with `@AutoService`:
 
 ```kotlin
 @AutoService(InstrumentationConfigurator::class)
 class MyFeatureConfigurator : InstrumentationConfigurator<SomeInstrumentation> {
-    override val instrumentationName: String = "some-instrumentation"
+    override val instrumentationType = SomeInstrumentation::class.java
 
     override fun configure(instrumentation: SomeInstrumentation) {
         instrumentation.someOption = true

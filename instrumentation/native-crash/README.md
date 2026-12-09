@@ -60,11 +60,10 @@ It persists the current process context and enables capture before replaying old
 separate background executor. Session-context updates do not wait for replay. The legacy flat files
 are replayed in place; they are never moved or overwritten by new capture.
 
-If the SDK restarts in the same process after capture is installed, the replacement subscribes to
-its session provider and reads the current ID on the calling thread. Disk writes stay on the
-background worker. Late notifications from the previous SDK cannot overwrite the new SDK's context.
-The native handler switches sessions without waiting for those writes. Between shutdown and the
-next install it records an unknown session.
+Shutting down the SDK stops its session observer and skips capture setup that is still queued.
+Late callbacks cannot overwrite the saved session of a replacement SDK in the same process.
+A handler already installed in the process records an empty session after shutdown. A replacement SDK
+updates that handler when it learns its session ID, even while the context write is pending.
 
 At most eight previous launch directories are replayed per startup, newest first. Older directories
 are pruned, so prolonged crash loops can discard the oldest pending reports. An I/O failure can leave
