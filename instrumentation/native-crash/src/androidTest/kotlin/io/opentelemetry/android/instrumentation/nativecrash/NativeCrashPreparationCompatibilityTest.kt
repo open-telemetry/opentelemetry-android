@@ -83,6 +83,9 @@ class NativeCrashPreparationCompatibilityTest {
         assertThat(NativeCrashJni.configureCapture(null, null, sessionMarkerProperty("expired"))).isTrue()
         assertThat(NativeCrashJni.configureCapture(null, null, null)).isTrue()
         assertThat(captureSession()).isEmpty()
+        val oversizedSeed = sessionMarkerProperty("x".repeat(501))
+        assertThat(NativeCrashJni.configureCapture(marker.absolutePath, snapshot.absolutePath, oversizedSeed)).isTrue()
+        assertThat(captureSession()).isEmpty()
         assertThat(NativeCrashJni.configureCapture(marker.absolutePath, snapshot.absolutePath, null)).isTrue()
         assertThat(captureSession()).isNull()
     }

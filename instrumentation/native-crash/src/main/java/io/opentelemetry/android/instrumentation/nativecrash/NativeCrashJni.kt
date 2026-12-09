@@ -21,11 +21,15 @@ internal object NativeCrashJni {
 
 private const val SESSION_PREFIX = "session.id="
 private const val MAX_PROPERTY_BYTES = 512
+internal val unknownSessionMarkerProperty = "$SESSION_PREFIX\n".toByteArray(Charsets.US_ASCII)
 
 // Custom providers can return multiline or non-ASCII IDs. Bound the signal handler's write
 // without truncating an ID and accidentally attributing a crash to a different session.
-internal fun sessionMarkerProperty(id: String?): ByteArray? {
-    if (id == null || id.length > MAX_PROPERTY_BYTES - SESSION_PREFIX.length - 1 || id.isBlank()) return null
+// Rejected IDs use an empty property so only an explicit null JNI seed writes a legacy marker.
+internal fun sessionMarkerProperty(id: String?): ByteArray {
+    if (id == null || id.length > MAX_PROPERTY_BYTES - SESSION_PREFIX.length - 1 || id.isBlank()) {
+        return unknownSessionMarkerProperty
+    }
     return buildString {
         append(SESSION_PREFIX)
         for (c in id) {
@@ -35,7 +39,7 @@ internal fun sessionMarkerProperty(id: String?): ByteArray? {
                 append("\\u")
                 append(c.code.toString(16).padStart(4, '0'))
             }
-            if (length >= MAX_PROPERTY_BYTES) return null
+            if (length >= MAX_PROPERTY_BYTES) return unknownSessionMarkerProperty
         }
         append('\n')
     }.toByteArray(Charsets.US_ASCII)
