@@ -19,4 +19,6 @@ internal class CacheStorageImpl(
     private val appContext: Context,
 ) : CacheStorage {
     override val cacheDir: File by lazy { appContext.cacheDir }
+
+    override fun close() {}
 }
