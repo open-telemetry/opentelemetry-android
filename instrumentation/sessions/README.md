@@ -43,6 +43,29 @@ This replaces default session generation and timeout handling, so the timeout se
 The plain `SessionProvider` in this example does not emit `session.start` or `session.end` events.
 To emit those events, the provider must also implement [SessionPublisher](../../session/src/main/kotlin/io/opentelemetry/android/session/SessionPublisher.kt) and notify its observers of session changes.
 
+### Starting a new session
+
+Apps using the default session manager can choose when to start a new session. Pass the instance
+returned by `OpenTelemetryRumInitializer.initialize` to this helper. It uses the incubating
+`startNewSession()` API to immediately start a session linked to the previous one.
+
+```kotlin
+import io.opentelemetry.android.Incubating
+import io.opentelemetry.android.IncubatingOpenTelemetryRum
+import io.opentelemetry.android.OpenTelemetryRum
+
+@OptIn(Incubating::class)
+fun replaceSession(rum: OpenTelemetryRum): Boolean {
+    val agent = rum as? IncubatingOpenTelemetryRum ?: return false
+    return agent.startNewSession()
+}
+```
+
+If another session transition is in progress, `startNewSession()` returns `false`. Retry after
+that transition completes if the app still needs a new session. The helper also returns `false`
+when passed an instance without the incubating API. With a custom session provider,
+`startNewSession()` throws `IllegalStateException`.
+
 ## Installation
 
 This instrumentation comes with the [android agent](../../android-agent) out of the box, so
