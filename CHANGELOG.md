@@ -14,8 +14,6 @@
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
   crash session.
-- Native crash reports include the last observed session ID, even while its background save
-  is pending. An unknown session has an empty ID.
 
 ## Version 1.9.0 (2026-11-19)
 

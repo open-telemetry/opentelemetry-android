@@ -19,13 +19,9 @@ The native handler writes the marker as UTF-8 text with a trailing newline:
 ```properties
 signal.number=<positive integer>
 timestamp.epoch_nanos=<positive integer>
-session.id=<escaped session ID>
 ```
 
-Replay uses the session in the marker even if the background context write did not finish.
-Older markers have no session field and still use their launch's saved context. An empty field
-means the session was unknown; replay must not substitute another session. IDs are escaped as
-Java properties. Blank IDs and properties over 4096 bytes are recorded as empty.
+The native writer and Kotlin reader must keep these keys and value formats in sync.
 
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.
@@ -37,7 +33,8 @@ The replayed event uses the original crash timestamp and includes:
 * `exception.type`
 * `exception.message`
 * `exception.stacktrace`, when a matching snapshot contains recoverable frames
-* `session.id` from the marker (empty if unknown); older markers use the saved context when available
+* `session.id` from the marker when present. An empty value means the session was unknown.
+  Older markers without a session field use the saved crash context when available.
 * `service.version`, when available
 * `os.name`
 * `os.version`
@@ -62,8 +59,6 @@ are replayed in place; they are never moved or overwritten by new capture.
 
 Shutting down the SDK stops its session observer and skips capture setup that is still queued.
 Late callbacks cannot overwrite the saved session of a replacement SDK in the same process.
-A handler already installed in the process records an empty session after shutdown. A replacement SDK
-updates that handler when it learns its session ID, even while the context write is pending.
 
 At most eight previous launch directories are replayed per startup, newest first. Older directories
 are pruned, so prolonged crash loops can discard the oldest pending reports. An I/O failure can leave
@@ -74,7 +69,7 @@ files for a later cleanup attempt. The active directory is never replayed or pru
 Native stack capture is not included. Recovery only consumes a snapshot written by a compatible
 future signal handler. Symbol upload and symbolication are downstream concerns.
 
-On a new process launch, crashes before the native signal handler is installed are not recorded.
+Crashes that happen before native crash instrumentation finishes initialization are not recorded.
 
 Recovery records a process-durable delivery claim before handing the event to OpenTelemetry. A
 claimed crash is never emitted again, so replay is at most once and the event may be lost if the

@@ -19,7 +19,6 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.mockkStatic
-import io.mockk.spyk
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
@@ -110,8 +109,9 @@ class NativeCrashReporterTest {
                 },
                 executor = { task -> queuedTask = task },
                 replayExecutor = { task -> queuedReplay = task },
-                signalHandlerInstaller = { target, _ ->
-                    assertThat(target).isSameAs(store)
+                signalHandlerInstaller = { markerPath, snapshotPath ->
+                    assertThat(markerPath).isEqualTo(store.crashRecordPath)
+                    assertThat(snapshotPath).isEqualTo(store.crashSnapshotPath)
                     assertThat(store.readCrashRecord()).isNull()
                     assertThat(store.readContext()?.sessionId).isEqualTo("current-session")
                     assertThat(previousStore.readContext()?.sessionId).isEqualTo("crashed-session")
@@ -180,7 +180,7 @@ class NativeCrashReporterTest {
         verify {
             Log.w(
                 any<String>(),
-                "Could not persist the initial native crash context",
+                "Native crash signal handler disabled because crash context could not be persisted",
             )
         }
     }
@@ -212,16 +212,14 @@ class NativeCrashReporterTest {
         val installer =
             JniNativeSignalHandlerInstaller(
                 loadLibrary = { loadedLibrary = it },
-                configureCapture = { path, snapshotPath, property ->
-                    assertThat(requireNotNull(property).toString(Charsets.US_ASCII)).isEqualTo("session.id=installed\n")
+                nativeInstall = { path, snapshotPath ->
                     installedPath = path
                     installedSnapshotPath = snapshotPath
                     true
                 },
             )
 
-        assertThat(installer.prepare(marker)).isTrue()
-        assertThat(installer.install(FileNativeCrashStore(marker.parentFile!!), "installed")).isTrue()
+        assertThat(installer.install(marker, snapshot)).isTrue()
         assertThat(loadedLibrary).isEqualTo("otel_android_native_crash")
         assertThat(installedPath).isEqualTo(marker.absolutePath)
         assertThat(installedSnapshotPath).isEqualTo(snapshot.absolutePath)
@@ -232,22 +230,27 @@ class NativeCrashReporterTest {
         val fileInsteadOfDirectory = File(tempDir, "not-a-directory").apply { writeText("occupied") }
         val marker = File(fileInsteadOfDirectory, "native-crash-record.properties")
         var libraryLoaded = false
-        val installer = JniNativeSignalHandlerInstaller(loadLibrary = { libraryLoaded = true })
+        val installer =
+            JniNativeSignalHandlerInstaller(
+                loadLibrary = { libraryLoaded = true },
+                nativeInstall = { _, _ -> true },
+            )
 
-        assertThat(installer.prepare(marker)).isFalse()
+        assertThat(installer.install(marker, File(tempDir, "snapshot"))).isFalse()
         assertThat(libraryLoaded).isFalse()
     }
 
     @Test
-    fun `returns false when the native library or capture binding cannot be loaded`() {
+    fun `returns false when the native library cannot be loaded`() {
         val marker = File(tempDir, "native-crash-record.properties")
         val failure = UnsatisfiedLinkError("missing library")
-        val installer = JniNativeSignalHandlerInstaller(loadLibrary = { throw failure })
-        val missingBinding = JniNativeSignalHandlerInstaller(loadLibrary = {}, configureCapture = { _, _, _ -> throw failure })
+        val installer =
+            JniNativeSignalHandlerInstaller(
+                loadLibrary = { throw failure },
+                nativeInstall = { _, _ -> true },
+            )
 
-        assertThat(installer.prepare(marker)).isFalse()
-        assertThat(missingBinding.install(FileNativeCrashStore(tempDir), "initial")).isFalse()
-        assertThat(missingBinding.isInstalled).isFalse()
+        assertThat(installer.install(marker, File(tempDir, "snapshot"))).isFalse()
         verify {
             Log.w(
                 any<String>(),
@@ -288,10 +291,9 @@ class NativeCrashReporterTest {
                 },
                 executor = directExecutor,
                 replayExecutor = { replay = it },
-                signalHandlerInstaller = { target, seed ->
-                    assertThat(seed).isEqualTo("started-session")
-                    installedMarkerPath = target.crashRecordPath
-                    assertThat(target.crashSnapshotPath).isEqualTo(store.crashSnapshotPath)
+                signalHandlerInstaller = { markerPath, snapshotPath ->
+                    installedMarkerPath = markerPath
+                    assertThat(snapshotPath).isEqualTo(store.crashSnapshotPath)
                     true
                 },
             )
@@ -343,21 +345,18 @@ class NativeCrashReporterTest {
         every { packageManager.getPackageInfo("test.app", 0) } throws
             PackageManager.NameNotFoundException()
         val sessionProvider = RecordingSessionProvider(sessionId = "install-session")
-        val handler = spyk(NativeSignalHandlerInstaller { _, _ -> false })
         val instrumentation =
             NativeCrashInstrumentation(
                 storageFactory = { storageFor(store) },
                 executor = directExecutor,
                 replayExecutor = directExecutor,
-                signalHandlerInstaller = handler,
+                signalHandlerInstaller = { _, _ -> false },
             )
 
         instrumentation.install(context, fakeRum(sessionProvider))
 
         assertThat(store.readContext()?.sessionId).isEqualTo("install-session")
-        requireNotNull(sessionProvider.observer).onSessionStarted(session("next"), session("install-session"))
-        assertThat(store.readContext()?.sessionId).isEqualTo("next")
-        verify(exactly = 0) { handler.updateSession(any()) }
+        assertThat(sessionProvider.observer).isNotNull()
         verify {
             Log.w(
                 any<String>(),
@@ -375,7 +374,17 @@ class NativeCrashReporterTest {
     @Test
     fun `explicitly unknown marker session suppresses the saved session`() = checkSessionReplay("")
 
-    private fun checkSessionReplay(markerSession: String?) {
+    @Test
+    fun `replays an escaped custom marker session`() =
+        checkSessionReplay(
+            markerSession = "\\u0020\\u0009\\u005c\\u000anext=value\\u2603\\ud83d\\ude00",
+            expectedSession = " \t\\\nnext=value\u2603\uD83D\uDE00",
+        )
+
+    private fun checkSessionReplay(
+        markerSession: String?,
+        expectedSession: String = markerSession ?: "crashed-session",
+    ) {
         val store = FileNativeCrashStore(tempDir)
         writeMarker(
             signalNumber = 11,
@@ -394,7 +403,7 @@ class NativeCrashReporterTest {
         assertThat(log.attributes.get(stringKey(EXCEPTION_TYPE))).isEqualTo("SIGSEGV")
         assertThat(log.attributes.get(stringKey(EXCEPTION_MESSAGE)))
             .isEqualTo("Native crash signal SIGSEGV (11)")
-        assertThat(log.attributes.get(stringKey(SESSION_ID))).isEqualTo(markerSession ?: "crashed-session")
+        assertThat(log.attributes.get(stringKey(SESSION_ID))).isEqualTo(expectedSession)
         assertThat(log.attributes.get(stringKey(SERVICE_VERSION))).isEqualTo("crashed-version")
         assertThat(log.attributes.get(stringKey(OS_NAME))).isEqualTo("crashed-os")
         assertThat(log.attributes.get(stringKey(OS_VERSION))).isEqualTo("crashed-os-version")
@@ -694,7 +703,7 @@ class NativeCrashReporterTest {
         }
 
     private class RecordingSessionProvider(
-        private var sessionId: String,
+        private val sessionId: String,
         private val sessionStartedOnRegistration: String? = null,
     ) : SessionProvider,
         SessionPublisher {
@@ -705,15 +714,13 @@ class NativeCrashReporterTest {
         override fun addObserver(observer: SessionObserver) {
             this.observer = observer
             sessionStartedOnRegistration?.let { newSessionId ->
-                val previousId = sessionId
-                sessionId = newSessionId
                 observer.onSessionStarted(
                     object : Session {
                         override val id: String = newSessionId
                         override val startTimestamp: Long = 0
                     },
                     object : Session {
-                        override val id: String = previousId
+                        override val id: String = sessionId
                         override val startTimestamp: Long = 0
                     },
                 )
@@ -1047,8 +1054,9 @@ class NativeCrashRecoveryTest {
                 storageFactory = { storage },
                 executor = directExecutor,
                 replayExecutor = directExecutor,
-                signalHandlerInstaller = { target, _ ->
-                    assertThat(target).isSameAs(current)
+                signalHandlerInstaller = { markerPath, snapshotPath ->
+                    assertThat(markerPath).isEqualTo(current.crashRecordPath)
+                    assertThat(snapshotPath).isEqualTo(current.crashSnapshotPath)
                     assertThat(previous.recoveryState).isEqualTo(NativeCrashRead.Missing)
                     handlerInstalled = true
                     true

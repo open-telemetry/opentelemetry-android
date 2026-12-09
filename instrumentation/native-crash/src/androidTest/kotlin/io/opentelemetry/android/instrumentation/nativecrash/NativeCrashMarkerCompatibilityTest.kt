@@ -52,26 +52,21 @@ class NativeCrashMarkerCompatibilityTest {
         val timestampNanos = 1_783_598_400_123_456_789L
 
         System.loadLibrary("otel_android_native_crash")
+        assertThat(
+            NativeCrashTestJni.writeCrashMarker(
+                markerPath = store.crashRecordPath.absolutePath,
+                signalNumber = 11,
+                timestampEpochNanos = timestampNanos,
+            ),
+        ).isTrue()
 
-        fun roundTrip(
-            property: ByteArray?,
-            expected: String,
-        ) {
-            assertThat(NativeCrashJni.configureCapture(null, null, property)).isTrue()
-            assertThat(NativeCrashTestJni.writeCrashMarker(store.crashRecordPath.path, 11, timestampNanos)).isTrue()
-            assertThat(store.crashRecordPath.readLines()).hasSize(3)
-            assertThat(
-                store.readCrashRecord(),
-            ).isEqualTo(NativeCrashRecord(11, Instant.ofEpochSecond(1_783_598_400, 123_456_789), expected))
-        }
-
-        val custom = " \t\\\nsecond=value\r\u2603\uD83D\uDE00"
-        val longest = "x".repeat(4096 - "session.id=\n".length)
-        for (id in listOf(custom, longest)) roundTrip(sessionMarkerProperty(id), id)
-        for (id in listOf(null, " \t", longest + "x", "\u2603".repeat(700))) roundTrip(sessionMarkerProperty(id), "")
-        for (invalid in listOf("session.id=\\uZZZZ\n", "session.id=\\u2\n", "session.id=a\nb\n", "other=x\n")) {
-            roundTrip(invalid.toByteArray(Charsets.US_ASCII), "")
-        }
+        assertThat(store.readCrashRecord())
+            .isEqualTo(
+                NativeCrashRecord(
+                    signalNumber = 11,
+                    timestamp = Instant.ofEpochSecond(1_783_598_400, 123_456_789),
+                ),
+            )
     }
 }
 
