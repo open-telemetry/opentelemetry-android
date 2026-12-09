@@ -56,6 +56,9 @@ It persists the current process context and enables capture before replaying old
 separate background executor. Session-context updates do not wait for replay. The legacy flat files
 are replayed in place; they are never moved or overwritten by new capture.
 
+Shutting down the SDK stops its session observer and skips capture setup that is still queued.
+Late callbacks cannot overwrite the saved session of a replacement SDK in the same process.
+
 At most eight previous launch directories are replayed per startup, newest first. Older directories
 are pruned, so prolonged crash loops can discard the oldest pending reports. An I/O failure can leave
 files for a later cleanup attempt. The active directory is never replayed or pruned.
