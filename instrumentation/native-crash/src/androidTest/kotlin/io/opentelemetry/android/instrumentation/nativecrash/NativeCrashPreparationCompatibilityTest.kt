@@ -56,16 +56,35 @@ class NativeCrashPreparationCompatibilityTest {
         val directory = File(context.cacheDir, "native-preparation").apply { mkdirs() }
         val marker = File(directory, "native-crash-record.properties")
         val snapshot = File(directory, "native-crash-snapshot.bin")
-        assertThat(NativeCrashJni.installForPaths(marker.absolutePath, snapshot.absolutePath)).isTrue()
+
+        fun captureSession(): String? {
+            assertThat(NativeCrashTestJni.writeCrashMarker(marker.path, 6, 1_000_000_000L)).isTrue()
+            return readMarkerSession(marker)
+        }
+        marker.delete()
+        assertThat(NativeCrashJni.configureCapture(marker.absolutePath, snapshot.absolutePath, sessionMarkerProperty("initial"))).isTrue()
         val prepared = requireNotNull(NativeCrashPreparationTestJni.preparedSnapshot())
         assertThat(prepared).hasSize(NativeCrashSnapshotLayout.RECORD_SIZE)
-        assertThat(NativeCrashJni.installForPaths(marker.absolutePath, snapshot.absolutePath)).isTrue()
-        assertThat(NativeCrashJni.installForPaths(marker.absolutePath, "/different-snapshot")).isFalse()
-        assertThat(NativeCrashJni.installForPaths("/different-marker", snapshot.absolutePath)).isFalse()
+        val ignored = sessionMarkerProperty("rejected")
+        assertThat(NativeCrashJni.configureCapture(null, snapshot.absolutePath, ignored)).isFalse()
+        assertThat(NativeCrashJni.configureCapture(marker.absolutePath, "/different-snapshot", ignored)).isFalse()
+        assertThat(NativeCrashJni.configureCapture("/different-marker", snapshot.absolutePath, ignored)).isFalse()
         assertThat(NativeCrashPreparationTestJni.preparedSnapshot()).isEqualTo(prepared)
         assertThat(marker).doesNotExist()
         assertThat(snapshot).doesNotExist()
         assertThat(File(snapshot.path + ".tmp")).doesNotExist()
+        assertThat(captureSession()).isEqualTo("initial")
+        assertThat(NativeCrashJni.configureCapture(marker.absolutePath, snapshot.absolutePath, sessionMarkerProperty("new SDK"))).isTrue()
+        assertThat(NativeCrashPreparationTestJni.preparedSnapshot()).isEqualTo(prepared)
+        assertThat(snapshot).doesNotExist()
+        assertThat(File(snapshot.path + ".tmp")).doesNotExist()
+        assertThat(readMarkerSession(marker)).isEqualTo("initial")
+        assertThat(captureSession()).isEqualTo("new SDK")
+        assertThat(NativeCrashJni.configureCapture(null, null, sessionMarkerProperty("expired"))).isTrue()
+        assertThat(NativeCrashJni.configureCapture(null, null, null)).isTrue()
+        assertThat(captureSession()).isEmpty()
+        assertThat(NativeCrashJni.configureCapture(marker.absolutePath, snapshot.absolutePath, null)).isTrue()
+        assertThat(captureSession()).isNull()
     }
 }
 
