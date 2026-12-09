@@ -61,6 +61,8 @@ class NativeCrashInstrumentation internal constructor(
 ) : AndroidInstrumentation {
     override val name: String = "native-crash"
 
+    override fun order(): Int = -1
+
     override fun install(
         context: Context,
         openTelemetryRum: OpenTelemetryRum,
