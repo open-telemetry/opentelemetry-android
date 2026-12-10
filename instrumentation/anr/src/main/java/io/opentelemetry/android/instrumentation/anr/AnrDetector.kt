@@ -8,7 +8,6 @@ package io.opentelemetry.android.instrumentation.anr
 import android.os.Handler
 import android.os.Looper
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.api.OpenTelemetry
 import java.util.concurrent.ScheduledExecutorService
 
@@ -17,7 +16,6 @@ internal class AnrDetector(
     private val additionalExtractors: List<EventAttributesExtractor<Array<StackTraceElement>>>,
     private val mainLooper: Looper,
     private val scheduler: ScheduledExecutorService,
-    private val appLifecycle: AppLifecycle,
     private val openTelemetry: OpenTelemetry,
 ) {
     private var toggler: AnrDetectorToggler? = null
@@ -37,18 +35,22 @@ internal class AnrDetector(
         // call it manually the first time to enable the ANR detection
         listener.onApplicationForegrounded()
 
-        appLifecycle.registerListener(listener)
         toggler = listener
     }
 
     /**
-     * Stops the ANR detection instrumentation and unregisters the application lifecycle listener.
+     * Stops the ANR detection instrumentation.
      */
     fun stop() {
-        toggler?.let {
-            it.stop()
-            appLifecycle.unregisterListener(it)
-        }
+        toggler?.stop()
         toggler = null
+    }
+
+    fun onForeground() {
+        toggler?.onApplicationForegrounded()
+    }
+
+    fun onBackground() {
+        toggler?.onApplicationBackgrounded()
     }
 }

@@ -32,7 +32,8 @@ import java.util.concurrent.atomic.AtomicReference
  */
 internal class VisibleScreenTrackerImpl internal constructor(
     context: Context,
-) : VisibleScreenTracker {
+) : VisibleScreen,
+    java.io.Closeable {
     private val lastResumedActivity = AtomicReference<String>()
     private val previouslyLastResumedActivity = AtomicReference<String>()
     private val lastResumedFragment = AtomicReference<String>()
@@ -87,16 +88,16 @@ internal class VisibleScreenTrackerImpl internal constructor(
             return "unknown"
         }
 
-    override fun activityResumed(activity: Activity) {
+    fun activityResumed(activity: Activity) {
         lastResumedActivity.set(activity.javaClass.simpleName)
     }
 
-    override fun activityPaused(activity: Activity) {
+    fun activityPaused(activity: Activity) {
         previouslyLastResumedActivity.set(activity.javaClass.simpleName)
         lastResumedActivity.compareAndSet(activity.javaClass.simpleName, null)
     }
 
-    override fun fragmentResumed(fragment: Fragment) {
+    fun fragmentResumed(fragment: Fragment) {
         // skip the Fragment if it's a NavHost since it's never really "visible" by itself.
         if (fragment is NavHost) {
             return
@@ -108,7 +109,7 @@ internal class VisibleScreenTrackerImpl internal constructor(
         lastResumedFragment.set(fragment.javaClass.simpleName)
     }
 
-    override fun fragmentPaused(fragment: Fragment) {
+    fun fragmentPaused(fragment: Fragment) {
         // skip the Fragment if it's a NavHost since it's never really "visible" by itself.
         if (fragment is NavHost) {
             return

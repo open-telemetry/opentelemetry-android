@@ -18,8 +18,6 @@ import io.opentelemetry.android.agent.session.SessionManager
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.export.FilteringSpanExporter
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
-import io.opentelemetry.android.internal.services.Services
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.contrib.interceptor.InterceptableLogRecordExporter
@@ -64,7 +62,7 @@ object OpenTelemetryRumInitializer {
                 cfg.diskBufferingConfig.applyToRumConfig()
 
                 val sessionProvider =
-                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(Services.get(ctx).appLifecycle, cfg).also { manager = it }
+                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(this, cfg).also { manager = it }
                 setSessionProvider(sessionProvider)
                 setResource(cfg.resourceProvider(ctx))
                 setClock(cfg.clock)
@@ -146,7 +144,7 @@ object OpenTelemetryRumInitializer {
         ).also(configuration)
 
     private fun createSessionProvider(
-        appLifecycle: AppLifecycle,
+        builder: OpenTelemetryRumBuilder,
         cfg: OpenTelemetryConfiguration,
     ): SessionManager {
         val sessionConfig =
@@ -156,7 +154,7 @@ object OpenTelemetryRumInitializer {
             )
         val clock = cfg.clock
         val timeoutHandler = SessionIdTimeoutHandler(sessionConfig, clock)
-        appLifecycle.registerListener(timeoutHandler)
+        builder.addAppLifecycleListener(timeoutHandler)
         val sessionManager = SessionManager.create(timeoutHandler, sessionConfig, clock, cfg.sessionConfig.sessionStorage)
         cfg.sessionConfig.getObservers().forEach { sessionManager.addObserver(it) }
         return sessionManager

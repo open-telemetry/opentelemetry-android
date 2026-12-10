@@ -10,7 +10,7 @@ import androidx.annotation.VisibleForTesting
 import io.opentelemetry.android.instrumentation.activity.startup.AppStartupTimer
 import io.opentelemetry.android.instrumentation.common.ActiveSpan
 import io.opentelemetry.android.instrumentation.common.ScreenNameExtractor
-import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreen
 import io.opentelemetry.api.trace.Tracer
 
 /**
@@ -26,7 +26,7 @@ internal class ActivityTracerCache
 
         constructor(
             tracer: Tracer,
-            visibleScreenTracker: VisibleScreenTracker,
+            visibleScreenTracker: VisibleScreen,
             startupTimer: AppStartupTimer,
             screenNameExtractor: ScreenNameExtractor,
         ) : this({ activity: Activity ->

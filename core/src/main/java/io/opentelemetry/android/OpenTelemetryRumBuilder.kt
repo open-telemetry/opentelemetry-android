@@ -30,7 +30,7 @@ import io.opentelemetry.android.internal.processors.FilteringLogRecordProcessor
 import io.opentelemetry.android.internal.processors.GlobalAttributesLogRecordAppender
 import io.opentelemetry.android.internal.processors.ScreenAttributesLogRecordProcessor
 import io.opentelemetry.android.internal.processors.SessionIdLogRecordAppender
-import io.opentelemetry.android.internal.services.Services
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.internal.services.network.NetworkAttributesLogRecordAppender
 import io.opentelemetry.android.internal.services.network.NetworkAttributesSpanAppender
 import io.opentelemetry.android.internal.services.network.NetworkProviderHolder
@@ -38,6 +38,7 @@ import io.opentelemetry.android.internal.services.periodic.PeriodicTaskScheduler
 import io.opentelemetry.android.internal.services.periodic.PeriodicTaskSchedulerImpl
 import io.opentelemetry.android.internal.services.storage.CacheStorage
 import io.opentelemetry.android.internal.services.storage.CacheStorageImpl
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreen
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
@@ -120,6 +121,7 @@ class OpenTelemetryRumBuilder internal constructor(
     val instrumentationLoader: AndroidInstrumentationLoader = AndroidInstrumentationLoaderImpl()
 
     private val otelReadyListeners: MutableList<(OpenTelemetry) -> Unit> = mutableListOf()
+    private val appLifecycleListeners: MutableList<ApplicationStateListener> = mutableListOf()
 
     private var spanExporterCustomizer: (SpanExporter) -> SpanExporter = { it }
     private var metricExporterCustomizer: (MetricExporter) -> MetricExporter = { it }
@@ -432,6 +434,16 @@ class OpenTelemetryRumBuilder internal constructor(
     }
 
     /**
+     * Adds a listener that is notified when the application moves to the foreground or background.
+     *
+     * This method is internal and not for public use. Its APIs are unstable and can change at any time.
+     */
+    fun addAppLifecycleListener(listener: ApplicationStateListener): OpenTelemetryRumBuilder {
+        appLifecycleListeners.add(listener)
+        return this
+    }
+
+    /**
      * Sets a custom [Clock] implementation.
      */
     fun setClock(clock: Clock): OpenTelemetryRumBuilder {
@@ -448,7 +460,6 @@ class OpenTelemetryRumBuilder internal constructor(
      * @return A new [OpenTelemetryRum] instance.
      */
     fun build(): OpenTelemetryRum {
-        val services = Services.get(context)
         val cacheStorage: Lazy<CacheStorage> = lazy { cacheStorageOverride ?: CacheStorageImpl(context) }
         val periodicTaskScheduler: Lazy<PeriodicTaskScheduler> =
             lazy { periodicTaskSchedulerOverride ?: PeriodicTaskSchedulerImpl() }
@@ -459,7 +470,7 @@ class OpenTelemetryRumBuilder internal constructor(
                 InitializationEvents.set(InitializationEvents.NO_OP)
                 InitializationEvents.NO_OP
             }
-        applyConfiguration(services, initializationEvents)
+        applyConfiguration(initializationEvents)
 
         val bufferDelegatingSpanExporter = BufferDelegatingSpanExporter()
         val bufferDelegatingLogExporter = BufferDelegatingLogExporter()
@@ -513,10 +524,10 @@ class OpenTelemetryRumBuilder internal constructor(
         }
 
         val delegate =
-            SdkPreconfiguredRumBuilder(context, sdk, sessionProvider, config, clock, instrumentationLoader)
+            SdkPreconfiguredRumBuilder(context, sdk, sessionProvider, config, clock, instrumentationLoader, appLifecycleListeners)
                 .setShutdownHook {
                     exportScheduleEnablement?.disable()
-                    services.close()
+                    VisibleScreen.close()
                     NetworkProviderHolder.close()
                     if (cacheStorage.isInitialized()) {
                         cacheStorage.value.close()
@@ -672,10 +683,7 @@ class OpenTelemetryRumBuilder internal constructor(
     }
 
     /** Leverage the configuration to wire up various instrumentation components.  */
-    private fun applyConfiguration(
-        services: Services,
-        initializationEvents: InitializationEvents,
-    ) {
+    private fun applyConfiguration(initializationEvents: InitializationEvents) {
         if (config.shouldGenerateSdkInitializationEvents()) {
             initializationEvents.recordConfiguration(config)
         }
@@ -711,14 +719,14 @@ class OpenTelemetryRumBuilder internal constructor(
             tracerProviderCustomizers.add(0) { builder, _ ->
                 builder.addSpanProcessor(
                     ScreenAttributesSpanProcessor(
-                        services.visibleScreenTracker,
+                        VisibleScreen.get(context),
                     ),
                 )
             }
             loggerProviderCustomizers.add(0) { builder, _ ->
                 builder.addLogRecordProcessor(
                     ScreenAttributesLogRecordProcessor(
-                        services.visibleScreenTracker,
+                        VisibleScreen.get(context),
                     ),
                 )
             }

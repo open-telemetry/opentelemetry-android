@@ -2,25 +2,6 @@ public abstract interface class io/opentelemetry/android/internal/services/Servi
 	public fun close ()V
 }
 
-public final class io/opentelemetry/android/internal/services/Services : io/opentelemetry/android/internal/services/ServicesFactory {
-	public static final field Companion Lio/opentelemetry/android/internal/services/Services$Companion;
-	public fun close ()V
-	public static final fun get (Landroid/content/Context;)Lio/opentelemetry/android/internal/services/Services;
-	public fun getAppLifecycle ()Lio/opentelemetry/android/internal/services/applifecycle/AppLifecycle;
-	public fun getVisibleScreenTracker ()Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;
-	public static final fun set (Lio/opentelemetry/android/internal/services/Services;)V
-}
-
-public final class io/opentelemetry/android/internal/services/Services$Companion {
-	public final fun get (Landroid/content/Context;)Lio/opentelemetry/android/internal/services/Services;
-	public final fun set (Lio/opentelemetry/android/internal/services/Services;)V
-}
-
-public abstract interface class io/opentelemetry/android/internal/services/ServicesFactory : java/io/Closeable {
-	public abstract fun getAppLifecycle ()Lio/opentelemetry/android/internal/services/applifecycle/AppLifecycle;
-	public abstract fun getVisibleScreenTracker ()Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;
-}
-
 public abstract interface class io/opentelemetry/android/internal/services/applifecycle/AppLifecycle : io/opentelemetry/android/internal/services/Service {
 	public abstract fun registerListener (Lio/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener;)V
 	public abstract fun unregisterListener (Lio/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener;)V
@@ -31,13 +12,13 @@ public abstract interface class io/opentelemetry/android/internal/services/appli
 	public abstract fun onApplicationForegrounded ()V
 }
 
-public abstract interface class io/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker : io/opentelemetry/android/internal/services/Service {
-	public abstract fun activityPaused (Landroid/app/Activity;)V
-	public abstract fun activityResumed (Landroid/app/Activity;)V
-	public abstract fun fragmentPaused (Landroidx/fragment/app/Fragment;)V
-	public abstract fun fragmentResumed (Landroidx/fragment/app/Fragment;)V
-	public abstract fun getCurrentlyVisibleScreen ()Ljava/lang/String;
-	public abstract fun getPreviouslyVisibleScreen ()Ljava/lang/String;
+public final class io/opentelemetry/android/internal/services/applifecycle/ApplicationStateWatcher : androidx/lifecycle/DefaultLifecycleObserver, java/io/Closeable {
+	public fun <init> ()V
+	public fun close ()V
+	public fun onStart (Landroidx/lifecycle/LifecycleOwner;)V
+	public fun onStop (Landroidx/lifecycle/LifecycleOwner;)V
+	public final fun registerListener (Lio/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener;)V
+	public final fun unregisterListener (Lio/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener;)V
 }
 
 public abstract interface class io/opentelemetry/android/internal/services/visiblescreen/activities/DefaultingActivityLifecycleCallbacks : android/app/Application$ActivityLifecycleCallbacks {
@@ -50,27 +31,9 @@ public abstract interface class io/opentelemetry/android/internal/services/visib
 	public fun onActivityStopped (Landroid/app/Activity;)V
 }
 
-public final class io/opentelemetry/android/internal/services/visiblescreen/activities/Pre29VisibleScreenLifecycleBinding : io/opentelemetry/android/internal/services/visiblescreen/activities/DefaultingActivityLifecycleCallbacks {
-	public fun <init> (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;)V
-	public fun onActivityPaused (Landroid/app/Activity;)V
-	public fun onActivityResumed (Landroid/app/Activity;)V
-}
-
-public final class io/opentelemetry/android/internal/services/visiblescreen/activities/VisibleScreenLifecycleBinding : io/opentelemetry/android/internal/services/visiblescreen/activities/DefaultingActivityLifecycleCallbacks {
-	public fun <init> (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;)V
-	public fun onActivityPostResumed (Landroid/app/Activity;)V
-	public fun onActivityPrePaused (Landroid/app/Activity;)V
-}
-
 public final class io/opentelemetry/android/internal/services/visiblescreen/fragments/RumFragmentActivityRegisterer {
 	public static final field INSTANCE Lio/opentelemetry/android/internal/services/visiblescreen/fragments/RumFragmentActivityRegisterer;
 	public final fun create (Landroidx/fragment/app/FragmentManager$FragmentLifecycleCallbacks;)Landroid/app/Application$ActivityLifecycleCallbacks;
 	public final fun createPre29 (Landroidx/fragment/app/FragmentManager$FragmentLifecycleCallbacks;)Landroid/app/Application$ActivityLifecycleCallbacks;
-}
-
-public final class io/opentelemetry/android/internal/services/visiblescreen/fragments/VisibleFragmentTracker : androidx/fragment/app/FragmentManager$FragmentLifecycleCallbacks {
-	public fun <init> (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;)V
-	public fun onFragmentPaused (Landroidx/fragment/app/FragmentManager;Landroidx/fragment/app/Fragment;)V
-	public fun onFragmentResumed (Landroidx/fragment/app/FragmentManager;Landroidx/fragment/app/Fragment;)V
 }
 

@@ -15,7 +15,7 @@ import io.opentelemetry.android.instrumentation.activity.startup.AppStartupTimer
 import io.opentelemetry.android.instrumentation.common.Constants.INSTRUMENTATION_SCOPE
 import io.opentelemetry.android.instrumentation.common.DefaultScreenNameExtractor
 import io.opentelemetry.android.instrumentation.common.ScreenNameExtractor
-import io.opentelemetry.android.internal.services.Services
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreen
 import io.opentelemetry.android.internal.services.visiblescreen.activities.DefaultingActivityLifecycleCallbacks
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.Tracer
@@ -78,7 +78,7 @@ class ActivityLifecycleInstrumentation : AndroidInstrumentation {
         context: Context,
         openTelemetry: OpenTelemetry,
     ): DefaultingActivityLifecycleCallbacks {
-        val visibleScreenService = Services.get(context).visibleScreenTracker
+        val visibleScreenService = VisibleScreen.get(context)
         val delegateTracer: Tracer = openTelemetry.getTracer(INSTRUMENTATION_SCOPE)
         val tracers =
             ActivityTracerCache(
