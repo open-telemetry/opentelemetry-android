@@ -4,7 +4,7 @@ This documents describes the manual steps required to publish a release to maven
 
 ## Release cadence
 
-This repository roughly targets monthly minor releases from the `main` branch.
+This repository roughly targets monthly minor releases.
 These releases are generally cut on the Tuesday after the third Monday of the month, roughly a
 week after the monthly minor release of [opentelemetry-java-instrumentation](https://github.com/open-telemetry/opentelemetry-java-instrumentation).
 
@@ -29,8 +29,8 @@ First, let's deal with any milestones:
 
 ## Prepare the release
 
-Prepare the release from `main`, or from `release/v1.x` once the 1.x maintenance branch exists.
-This creates a separate versioned release branch.
+Select the source branch when you run **Draft CHANGELOG entries for a release** and **Prepare release branch**.
+Use `main` before the cutover. After the cutover, use `release/v1.x` for 1.x and `main` for 2.x.
 
 - Review the recent [list of open PRs](https://github.com/open-telemetry/opentelemetry-android/pulls)
   to determine if any need to be merged before cutting a release.
@@ -42,21 +42,20 @@ This creates a separate versioned release branch.
 - Go to the
   [prepare-release-branch action](https://github.com/open-telemetry/opentelemetry-android/actions/workflows/prepare-release-branch.yml)
   in GitHub and select the source branch when you click "Run workflow".
-- After the workflow finishes, it will have created 2 PRs -- one against the source branch and
-  one against the release branch. Review and merge these two PRs before running the release
-  job (below).
+- Review and merge both preparation PRs before running Release.
+    - The source-branch PR bumps the development version and leaves a fresh `## Unreleased` heading.
+    - The per-minor release branch PR turns the current `## Unreleased` notes into a versioned section.
 
 ## Run the release
 
 Ensure that the preparation PR (created above) has been first merged into the release branch.
 
-- Merge the preparation PR that bumps `gradle.properties` and updates the changelog on the
-  source branch. The release workflow checks the source branch for the changelog entry for minor
-  and major releases.
+- For minor and major releases, the workflow also checks for the versioned changelog entry
+  on the source branch.
 - Run the [Release workflow](https://github.com/open-telemetry/opentelemetry-android/actions/workflows/release.yml).
-  - Press the "Run workflow" button, then select the release branch from the dropdown list,
-    e.g. `release/v1.10.x`.
-  - Set "Branch used to prepare this release" to the source branch, then click "Run workflow".
+  - In **Run workflow**, select the per-minor release branch, such as `release/v1.10.x`.
+  - Set **Branch used to prepare this release** to the source branch. For a maintenance release
+    from `release/v1.10.x`, select `release/v1.x`. For `release/v2.0.x`, select `main`.
   - This workflow will publish the artifacts to maven central and will publish a GitHub release.
     The release will have release notes based on the CHANGELOG and will include `.zip` and
     `.tar.gz` bundles of the source code.
