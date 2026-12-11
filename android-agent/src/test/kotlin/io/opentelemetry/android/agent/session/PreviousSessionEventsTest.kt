@@ -53,6 +53,7 @@ class PreviousSessionEventsTest {
             val rum = mockk<OpenTelemetryRum>()
             every { rum.openTelemetry } returns sdk
             every { rum.sessionProvider } returns manager
+            every { rum.clock } returns clock
             SessionInstrumentation().install(RuntimeEnvironment.getApplication(), rum)
             val first = manager.getSessionId()
             assertThat(exporter.finishedLogRecordItems.map { it.eventName }).containsExactly("session.start")

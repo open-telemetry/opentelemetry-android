@@ -23,6 +23,7 @@ dependencies {
     api(platform(libs.opentelemetry.platform.alpha)) // Required for sonatype publishing
 
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":instrumentation:android-instrumentation"))
     implementation(project(":semconv"))
     implementation(libs.opentelemetry.kotlin.compat)

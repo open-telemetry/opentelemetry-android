@@ -18,6 +18,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.api.OpenTelemetry
+import io.opentelemetry.sdk.common.Clock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +34,7 @@ class WithOpenTelemetryComposeTest {
     private val rum =
         mockk<OpenTelemetryRum> {
             every { openTelemetry } returns OpenTelemetry.noop()
+            every { clock } returns Clock.getDefault()
         }
 
     @Test

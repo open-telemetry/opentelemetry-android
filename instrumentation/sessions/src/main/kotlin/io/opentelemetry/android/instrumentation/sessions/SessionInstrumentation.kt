@@ -9,8 +9,8 @@ import android.content.Context
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.android.session.SessionPublisher
-import io.opentelemetry.kotlin.toOtelKotlinApi
 
 @AutoService(AndroidInstrumentation::class)
 class SessionInstrumentation : AndroidInstrumentation {
@@ -28,8 +28,7 @@ class SessionInstrumentation : AndroidInstrumentation {
     ) {
         removeObserver()
         val eventLogger =
-            openTelemetryRum.openTelemetry
-                .toOtelKotlinApi()
+            openTelemetryRum.openTelemetryKotlin
                 .loggerProvider
                 .getLogger("otel.session")
         val sessionProvider = openTelemetryRum.sessionProvider

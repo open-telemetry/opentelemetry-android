@@ -11,6 +11,8 @@ import android.os.PowerManager
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 
 /**
  * An Android instrumentation module that installs and manages [PowerSaveModeDetector].
@@ -19,6 +21,7 @@ import io.opentelemetry.android.instrumentation.AndroidInstrumentation
  * [PowerManager.ACTION_POWER_SAVE_MODE_CHANGED]) are available since API level 21, which is below
  * this library's minSdk, so no version gating is required.
  */
+@OptIn(ExperimentalApi::class)
 @AutoService(AndroidInstrumentation::class)
 class PowerSaveModeInstrumentation : AndroidInstrumentation {
     private var detector: PowerSaveModeDetector? = null
@@ -37,10 +40,9 @@ class PowerSaveModeInstrumentation : AndroidInstrumentation {
                 ?: return
 
         val logger =
-            openTelemetryRum.openTelemetry
-                .logsBridge
-                .loggerBuilder("io.opentelemetry.$name")
-                .build()
+            openTelemetryRum.openTelemetryKotlin
+                .loggerProvider
+                .getLogger("io.opentelemetry.$name")
 
         val detector = PowerSaveModeDetector(powerManager, logger)
         this.detector = detector

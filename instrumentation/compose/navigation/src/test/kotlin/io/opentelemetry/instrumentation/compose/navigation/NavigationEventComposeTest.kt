@@ -18,6 +18,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.api.common.AttributeKey.stringKey
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
@@ -47,6 +48,7 @@ class NavigationEventComposeTest {
         rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns otel.openTelemetry
+                every { clock } returns Clock.getDefault()
             }
     }
 
