@@ -5,7 +5,7 @@
 
 package io.opentelemetry.android
 
-import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreen
 import io.opentelemetry.android.semconv.internal.SemconvCompat.Companion.map
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.context.Context
@@ -19,7 +19,7 @@ import io.opentelemetry.sdk.trace.SpanProcessor
  * This class appends the screen name to all spans.
  */
 internal class ScreenAttributesSpanProcessor(
-    private val visibleScreenTracker: VisibleScreenTracker,
+    private val visibleScreenTracker: VisibleScreen,
 ) : SpanProcessor {
     @OptIn(IncubatingApi::class)
     override fun onStart(

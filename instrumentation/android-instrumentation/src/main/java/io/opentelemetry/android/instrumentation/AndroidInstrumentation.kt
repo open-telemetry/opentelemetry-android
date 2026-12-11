@@ -50,6 +50,18 @@ interface AndroidInstrumentation {
     ) {}
 
     /**
+     * Called when the application moves to the foreground (i.e. its first activity starts).
+     * Only invoked after [install].
+     */
+    fun onForeground() {}
+
+    /**
+     * Called when the application moves to the background (i.e. its last activity stops).
+     * Only invoked after [install].
+     */
+    fun onBackground() {}
+
+    /**
      * The canonical short name for this instrumentation.
      */
     val name: String

@@ -1,0 +1,15 @@
+public abstract interface class io/opentelemetry/android/internal/services/visiblescreen/VisibleScreen {
+	public static final field Companion Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen$Companion;
+	public static fun close ()V
+	public static fun get (Landroid/content/Context;)Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;
+	public abstract fun getCurrentlyVisibleScreen ()Ljava/lang/String;
+	public abstract fun getPreviouslyVisibleScreen ()Ljava/lang/String;
+	public static fun set (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;)V
+}
+
+public final class io/opentelemetry/android/internal/services/visiblescreen/VisibleScreen$Companion {
+	public final fun close ()V
+	public final fun get (Landroid/content/Context;)Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;
+	public final fun set (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;)V
+}
+

@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":instrumentation:common-api"))
     implementation(project(":instrumentation:android-instrumentation"))
     implementation(project(":services"))
+    implementation(project(":visible-screen"))
     implementation(project(":semconv"))
     implementation(libs.androidx.core)
     api(libs.androidx.navigation.fragment)

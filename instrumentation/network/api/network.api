@@ -6,6 +6,8 @@ public final class io/opentelemetry/android/instrumentation/network/NetworkChang
 	public final fun addAttributesExtractor (Lio/opentelemetry/android/instrumentation/network/NetworkAttributesExtractor;)Lio/opentelemetry/android/instrumentation/network/NetworkChangeInstrumentation;
 	public fun getName ()Ljava/lang/String;
 	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public fun onBackground ()V
+	public fun onForeground ()V
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 }
 

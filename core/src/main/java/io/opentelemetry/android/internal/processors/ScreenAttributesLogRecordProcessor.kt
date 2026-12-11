@@ -5,7 +5,7 @@
 
 package io.opentelemetry.android.internal.processors
 
-import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreen
 import io.opentelemetry.android.semconv.internal.SemconvCompat.Companion.map
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.context.Context
@@ -15,7 +15,7 @@ import io.opentelemetry.sdk.logs.LogRecordProcessor
 import io.opentelemetry.sdk.logs.ReadWriteLogRecord
 
 class ScreenAttributesLogRecordProcessor(
-    val visibleScreenTracker: VisibleScreenTracker,
+    val visibleScreenTracker: VisibleScreen,
 ) : LogRecordProcessor {
     @OptIn(IncubatingApi::class)
     override fun onEmit(

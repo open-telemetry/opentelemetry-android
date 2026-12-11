@@ -5,6 +5,7 @@ public final class io/opentelemetry/android/AndroidResource {
 
 public final class io/opentelemetry/android/OpenTelemetryRumBuilder {
 	public static final field Companion Lio/opentelemetry/android/OpenTelemetryRumBuilder$Companion;
+	public final fun addAppLifecycleListener (Lio/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun addInstrumentation (Lio/opentelemetry/android/instrumentation/AndroidInstrumentation;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun addLogRecordExporterCustomizer (Ljava/util/function/Function;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
 	public final fun addLoggerProviderCustomizer (Ljava/util/function/BiFunction;)Lio/opentelemetry/android/OpenTelemetryRumBuilder;
@@ -246,8 +247,8 @@ public final class io/opentelemetry/android/internal/initialization/Initializati
 }
 
 public final class io/opentelemetry/android/internal/processors/ScreenAttributesLogRecordProcessor : io/opentelemetry/sdk/logs/LogRecordProcessor {
-	public fun <init> (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;)V
-	public final fun getVisibleScreenTracker ()Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreenTracker;
+	public fun <init> (Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;)V
+	public final fun getVisibleScreenTracker ()Lio/opentelemetry/android/internal/services/visiblescreen/VisibleScreen;
 	public fun onEmit (Lio/opentelemetry/context/Context;Lio/opentelemetry/sdk/logs/ReadWriteLogRecord;)V
 }
 

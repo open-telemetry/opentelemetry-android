@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":common"))
     implementation(project(":semconv"))
     implementation(project(":services"))
+    implementation(project(":visible-screen"))
     implementation(project(":services-network"))
     implementation(project(":session"))
 
@@ -74,6 +75,7 @@ dependencies {
     implementation(libs.opentelemetry.diskBuffering)
     implementation(libs.opentelemetry.processors)
     implementation(libs.kotlinx.coroutines)
+    implementation(libs.androidx.lifecycle.process)
     testImplementation(project(":test-common"))
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.awaitility)

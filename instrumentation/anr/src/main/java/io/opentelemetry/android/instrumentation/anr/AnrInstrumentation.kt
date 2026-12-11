@@ -12,7 +12,6 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
-import io.opentelemetry.android.internal.services.Services.Companion.get
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
@@ -61,7 +60,6 @@ class AnrInstrumentation : AndroidInstrumentation {
                 additionalExtractors,
                 looper,
                 activeScheduler,
-                get(context).appLifecycle,
                 openTelemetryRum.openTelemetry,
             )
         detector.start()
@@ -76,6 +74,14 @@ class AnrInstrumentation : AndroidInstrumentation {
         anrDetector = null
         scheduler?.shutdownNow()
         scheduler = null
+    }
+
+    override fun onForeground() {
+        anrDetector?.onForeground()
+    }
+
+    override fun onBackground() {
+        anrDetector?.onBackground()
     }
 
     override val name: String = "anr"

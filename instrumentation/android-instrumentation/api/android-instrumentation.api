@@ -1,6 +1,8 @@
 public abstract interface class io/opentelemetry/android/instrumentation/AndroidInstrumentation {
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public fun onBackground ()V
+	public fun onForeground ()V
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 }
 

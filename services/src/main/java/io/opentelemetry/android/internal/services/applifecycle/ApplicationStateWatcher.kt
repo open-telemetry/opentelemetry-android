@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * This class is internal and not for public use. Its APIs are unstable and can change at any time.
  */
-internal class ApplicationStateWatcher :
+class ApplicationStateWatcher :
     DefaultLifecycleObserver,
     Closeable {
     private val applicationStateListeners: MutableList<ApplicationStateListener> =

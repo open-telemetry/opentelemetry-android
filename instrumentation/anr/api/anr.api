@@ -3,6 +3,8 @@ public final class io/opentelemetry/android/instrumentation/anr/AnrInstrumentati
 	public final fun addAttributesExtractor (Lio/opentelemetry/android/instrumentation/common/EventAttributesExtractor;)Lio/opentelemetry/android/instrumentation/anr/AnrInstrumentation;
 	public fun getName ()Ljava/lang/String;
 	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public fun onBackground ()V
+	public fun onForeground ()V
 	public final fun setMainLooper (Landroid/os/Looper;)Lio/opentelemetry/android/instrumentation/anr/AnrInstrumentation;
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 }

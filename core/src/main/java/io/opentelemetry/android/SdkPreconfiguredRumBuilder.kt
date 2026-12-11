@@ -8,11 +8,14 @@ package io.opentelemetry.android
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
 import io.opentelemetry.android.instrumentation.InstrumentationConfigurators
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateWatcher
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.common.Clock
@@ -24,6 +27,7 @@ class SdkPreconfiguredRumBuilder internal constructor(
     private val config: OtelRumConfig,
     private val clock: Clock,
     private val instrumentationLoader: AndroidInstrumentationLoader,
+    private val appLifecycleListeners: List<ApplicationStateListener> = emptyList(),
 ) {
     private var onShutdown: Runnable = Runnable {} // nop
     private val instrumentations = mutableListOf<AndroidInstrumentation>()
@@ -79,8 +83,11 @@ class SdkPreconfiguredRumBuilder internal constructor(
                 sessionProvider = sessionProvider,
                 clock = clock,
             )
+        val appLifecycle = ApplicationStateWatcher()
+        (appLifecycleListeners + enabledInstrumentations.map { it.asAppLifecycleListener() }).forEach(appLifecycle::registerListener)
         openTelemetryRum.onShutdown =
             Runnable {
+                ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycle)
                 for (instrumentation in enabledInstrumentations) {
                     try {
                         instrumentation.uninstall(context, openTelemetryRum)
@@ -117,9 +124,17 @@ class SdkPreconfiguredRumBuilder internal constructor(
                 )
             }
         }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycle)
 
         return openTelemetryRum
     }
+
+    private fun AndroidInstrumentation.asAppLifecycleListener() =
+        object : ApplicationStateListener {
+            override fun onApplicationForegrounded() = this@asAppLifecycleListener.onForeground()
+
+            override fun onApplicationBackgrounded() = this@asAppLifecycleListener.onBackground()
+        }
 
     /**
      * Enabled means non-suppressed. This method returns all non-suppressed instrumentations, and may
