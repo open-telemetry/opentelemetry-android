@@ -10,6 +10,7 @@ import io.opentelemetry.android.IncubatingOpenTelemetryRum
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.agent.session.SessionManager
 
+@Suppress("DEPRECATION")
 @OptIn(Incubating::class)
 internal class IncubatingOpenTelemetryRumImpl(
     private val delegate: OpenTelemetryRum,

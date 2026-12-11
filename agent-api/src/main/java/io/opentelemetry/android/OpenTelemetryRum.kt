@@ -46,6 +46,27 @@ interface OpenTelemetryRum {
     )
 
     /**
+     * Immediately replaces the agent's current session with a new one linked to the previous session.
+     * Existing spans and emitted logs keep their original session IDs. New spans and logs use the
+     * replacement session unless their existing session ID is preserved by the configured processors.
+     * Automatic expiry still applies to the replacement session. Call only before [shutdown].
+     *
+     * Storage and observer callbacks run synchronously on the calling thread. If one throws, the
+     * exception propagates after the in-memory session has changed. Remaining callbacks are skipped
+     * without retrying, so storage and session events may be incomplete. A request made while another
+     * transition is being delivered returns false without queuing a replacement, including calls
+     * from a session observer.
+     *
+     * A custom session provider cannot be replaced through this API
+     * and is left unchanged.
+     *
+     * @return true when the replacement completes, or false for a busy transition.
+     * @throws IllegalStateException if this instance does not manage its own sessions, such as when
+     * a custom session provider was configured.
+     */
+    fun startNewSession(): Boolean = error("startNewSession() requires the default session provider created by the initializer.")
+
+    /**
      * Initiates orderly shutdown of this OpenTelemetryRum instance. After this method completes,
      * the instance should be considered invalid and no longer used.
      */

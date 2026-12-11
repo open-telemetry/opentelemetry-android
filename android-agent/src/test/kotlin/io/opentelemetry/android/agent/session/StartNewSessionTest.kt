@@ -10,7 +10,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.Incubating
-import io.opentelemetry.android.IncubatingOpenTelemetryRum
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.RumBuilder
 import io.opentelemetry.android.agent.IncubatingOpenTelemetryRumImpl
@@ -252,7 +251,7 @@ class StartNewSessionTest {
         verify { delegate wasNot Called }
     }
 
-    private fun rum(provider: SessionManager): IncubatingOpenTelemetryRum =
+    private fun rum(provider: SessionManager): OpenTelemetryRum =
         IncubatingOpenTelemetryRumImpl(
             object : OpenTelemetryRum {
                 override val openTelemetry = OpenTelemetry.noop()
