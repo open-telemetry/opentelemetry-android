@@ -1,5 +1,24 @@
 #!/bin/bash -e
 
+if [[ -n "${PREVIOUS_RELEASE_TAG:-}" ]]; then
+  prior_version=${PREVIOUS_RELEASE_TAG#v}
+  if [[ "$PREVIOUS_RELEASE_TAG" != v* ]] ||
+     ! "$(dirname "$0")/parse-version.sh" "$prior_version" > /dev/null; then
+    echo "The previous release tag must be a v-prefixed release version" >&2
+    exit 1
+  fi
+  if [[ "$prior_version" == "$1" ]]; then
+    echo "The previous release tag must differ from v$1" >&2
+    exit 1
+  fi
+  if ! git rev-parse --verify --quiet "refs/tags/$PREVIOUS_RELEASE_TAG^{commit}" > /dev/null; then
+    echo "Previous release tag $PREVIOUS_RELEASE_TAG was not found" >&2
+    exit 1
+  fi
+  echo "$prior_version"
+  exit
+fi
+
 from_version_json=$("$(dirname "$0")/parse-version.sh" "$1")
 major=$(echo "$from_version_json" | jq -r '.major')
 minor=$(echo "$from_version_json" | jq -r '.minor')
