@@ -3,6 +3,10 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      previous-release-tag:
+        description: Previous release tag to compare against (for example, v1.8.1)
+        type: string
 
 permissions:
   contents: read
@@ -23,7 +27,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Set environment variables
+        env:
+          PREVIOUS_RELEASE_TAG: ${{ inputs.previous-release-tag }}
         run: |
           version=$(.github/scripts/get-version.sh)
           version_json=$(.github/scripts/parse-version.sh "$version")
