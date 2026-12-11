@@ -8,15 +8,17 @@
 #   export GITHUB_REPOSITORY=open-telemetry/opentelemetry-android
 
 from_version=$1
+source_branch=${2:-main}
 
 # get the date of the first commit that was not in the from_version
 from=$(git log --reverse --pretty=format:"%cI" "$from_version..HEAD" | head -1)
 
-# get the last commit on main that was included in the release
-to=$(git merge-base origin/main HEAD | xargs git log -1 --pretty=format:"%cI")
+# get the last commit on the source branch that was included in the release
+source_commit=$(git merge-base "refs/remotes/origin/$source_branch" HEAD)
+to=$(git log -1 --pretty=format:"%cI" "$source_commit")
 
 # shellcheck disable=SC2016 # "Expressions don't expand in single quotes"
-contributors1=$(gh api graphql --paginate -F q="repo:$GITHUB_REPOSITORY is:pr base:main is:merged merged:$from..$to" -f query='
+contributors1=$(gh api graphql --paginate -F q="repo:$GITHUB_REPOSITORY is:pr base:$source_branch is:merged merged:$from..$to" -f query='
 query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
     edges {
