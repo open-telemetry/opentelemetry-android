@@ -31,4 +31,4 @@ cat >> /tmp/release-notes.txt << EOF
 
 EOF
 
-.github/scripts/generate-release-contributors.sh "v${PRIOR_VERSION}" >> /tmp/release-notes.txt
+.github/scripts/generate-release-contributors.sh "v${PRIOR_VERSION}" "${RELEASE_SOURCE_BRANCH:-main}" >> /tmp/release-notes.txt

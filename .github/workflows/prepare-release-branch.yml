@@ -15,8 +15,16 @@ jobs:
 
       - name: Verify prerequisites
         run: |
-          if [[ $GITHUB_REF_NAME != main ]]; then
-            echo this workflow should only be run against main
+          case "$GITHUB_REF_NAME" in
+            main|release/v1.x) ;;
+            *)
+              echo "This workflow should only run on main or release/v1.x"
+              exit 1
+              ;;
+          esac
+
+          if [[ $GITHUB_REF_NAME == release/v1.x && $(.github/scripts/get-version.sh) != 1.* ]]; then
+            echo "release/v1.x can only prepare 1.x releases"
             exit 1
           fi
 
@@ -92,7 +100,7 @@ jobs:
                        --body "$message." \
                        --base $RELEASE_BRANCH_NAME
 
-  create-pull-request-against-main:
+  create-pull-request-against-source-branch:
     permissions:
       contents: write  # for Git to git push
     runs-on: ubuntu-latest
@@ -135,9 +143,8 @@ jobs:
             sed -Ei "s/(\(\"io\.opentelemetry\.android.*):[[:digit:]]+\.[[:digit:]]+\.[[:digit:]](-alpha)?\"/\1:${VERSION}-alpha\"/" $f
           done
 
-      - name: Update the change log on main
+      - name: Update the change log on the source branch
         run: |
-          # the actual release date on main will be updated at the end of the release workflow
           date=$(date "+%Y-%m-%d")
           sed -Ei "s/^## Unreleased$/## Unreleased\n\n## Version $VERSION ($date)/" CHANGELOG.md
 
@@ -151,7 +158,7 @@ jobs:
           private-key: ${{ secrets.OTELBOT_PRIVATE_KEY }}
           permission-pull-requests: write
 
-      - name: Create pull request against main
+      - name: Create pull request against the source branch
         env:
           # not using secrets.GITHUB_TOKEN since pull requests from that token do not run workflows
           GH_TOKEN: ${{ steps.otelbot-token.outputs.token }}
@@ -165,4 +172,4 @@ jobs:
           git push --set-upstream origin $branch
           gh pr create --title "$message" \
                        --body "$body" \
-                       --base main
+                       --base "$GITHUB_REF_NAME"
