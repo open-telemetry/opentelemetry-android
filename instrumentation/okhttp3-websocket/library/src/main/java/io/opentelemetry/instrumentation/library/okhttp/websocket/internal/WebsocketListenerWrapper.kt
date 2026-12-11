@@ -57,7 +57,7 @@ class WebsocketListenerWrapper(
     ) {
         val request = webSocket.request()
         WebsocketMessageEvent(
-            websocketMessageSize = text.length.toLong(),
+            websocketMessageSize = text.encodeToByteArray().size.toLong(),
             websocketMessageType = WebsocketMessageTypeValues.TEXT.value,
         ).emit(logger) {
             setWebsocketAttributes(request)

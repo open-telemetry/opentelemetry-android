@@ -111,6 +111,17 @@ internal class WebsocketListenerWrapperTest {
     }
 
     @Test
+    fun testTextMessageSizeUsesUtf8Bytes() {
+        val msg = "hé界🙂"
+        every { delegateListener.onMessage(webSocket, msg) } returns Unit
+
+        wrapper.onMessage(webSocket, msg)
+
+        assertThat(otelTesting.logRecords.single())
+            .hasAttributesSatisfying(equalTo(WEBSOCKET_MESSAGE_SIZE_KEY, 10L))
+    }
+
+    @Test
     fun testOnMessageByteEvent() {
         val bytesMessage = "Binary data".encodeUtf8()
         every { delegateListener.onMessage(webSocket, bytesMessage) } returns Unit
