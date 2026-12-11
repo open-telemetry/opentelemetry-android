@@ -9,6 +9,7 @@ import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.opentelemetry.android.AndroidClock
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.IncubatingOpenTelemetryRum
 import io.opentelemetry.android.OpenTelemetryRum
@@ -44,11 +45,12 @@ class StartNewSessionTest {
         val telemetry = OpenTelemetry.noop()
         every { delegate.openTelemetry } returns telemetry
         every { delegate.sessionProvider } returns manager
-        every { delegate.clock } returns clock
+        val androidClock = mockk<AndroidClock>()
+        every { delegate.androidClock } returns androidClock
         val wrapped = IncubatingOpenTelemetryRumImpl(delegate, manager)
         assertThat(wrapped.openTelemetry).isSameAs(telemetry)
         assertThat(wrapped.sessionProvider).isSameAs(manager)
-        assertThat(wrapped.clock).isSameAs(clock)
+        assertThat(wrapped.androidClock).isSameAs(androidClock)
         val attributes = Attributes.builder().put("test", "value").build()
         wrapped.emitEvent("test-event", "test-body", attributes)
         wrapped.shutdown()
@@ -257,6 +259,8 @@ class StartNewSessionTest {
             object : OpenTelemetryRum {
                 override val openTelemetry = OpenTelemetry.noop()
                 override val sessionProvider = provider
+
+                @Deprecated("Use androidClock instead.", replaceWith = ReplaceWith("androidClock"))
                 override val clock = this@StartNewSessionTest.clock
 
                 override fun emitEvent(

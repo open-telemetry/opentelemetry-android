@@ -41,7 +41,6 @@ import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_Y
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_ID
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_NAME
 import io.opentelemetry.kotlin.semconv.IncubatingApi
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
@@ -89,7 +88,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -167,7 +166,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -239,7 +238,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -302,7 +301,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -343,7 +342,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -412,7 +411,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -483,7 +482,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -552,7 +551,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -622,7 +621,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -684,7 +683,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -758,7 +757,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -849,7 +848,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()

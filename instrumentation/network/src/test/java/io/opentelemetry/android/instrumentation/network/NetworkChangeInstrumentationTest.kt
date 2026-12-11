@@ -40,7 +40,6 @@ import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CARRIER_MNC
 import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CARRIER_NAME
 import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CONNECTION_SUBTYPE
 import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CONNECTION_TYPE
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
@@ -369,7 +368,7 @@ class NetworkChangeInstrumentationTest {
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns otelTesting.openTelemetry
         every { openTelemetryRum.sessionProvider } returns mockk<SessionProvider>()
-        every { openTelemetryRum.clock } returns Clock.getDefault()
+        every { openTelemetryRum.androidClock } returns mockk()
         return Pair(app, openTelemetryRum)
     }
 }

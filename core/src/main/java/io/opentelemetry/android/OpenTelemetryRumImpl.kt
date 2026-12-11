@@ -14,8 +14,11 @@ import io.opentelemetry.sdk.common.Clock
 internal class OpenTelemetryRumImpl(
     override val openTelemetry: OpenTelemetry,
     override val sessionProvider: SessionProvider,
+    @Deprecated("Use androidClock instead.", replaceWith = ReplaceWith("androidClock"))
     override val clock: Clock,
 ) : OpenTelemetryRum {
+    override val androidClock: AndroidClock = super.androidClock
+
     var onShutdown: Runnable = Runnable {}
     private val logger: Logger =
         openTelemetry.logsBridge

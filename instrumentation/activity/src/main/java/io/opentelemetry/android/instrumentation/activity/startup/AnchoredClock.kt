@@ -5,10 +5,10 @@
 
 package io.opentelemetry.android.instrumentation.activity.startup
 
-import io.opentelemetry.sdk.common.Clock
+import io.opentelemetry.android.AndroidClock
 
 internal class AnchoredClock(
-    private val clock: Clock,
+    private val clock: AndroidClock,
     private val epochNanos: Long = clock.now(),
     private val nanoTime: Long = clock.nanoTime(),
 ) {

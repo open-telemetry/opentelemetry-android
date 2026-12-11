@@ -672,6 +672,8 @@ class NativeCrashReporterTest {
         object : OpenTelemetryRum {
             override val openTelemetry: OpenTelemetry = otelTesting.openTelemetry
             override val sessionProvider: SessionProvider = sessionProvider
+
+            @Deprecated("Use androidClock instead.", replaceWith = ReplaceWith("androidClock"))
             override val clock: Clock = Clock.getDefault()
 
             override fun emitEvent(

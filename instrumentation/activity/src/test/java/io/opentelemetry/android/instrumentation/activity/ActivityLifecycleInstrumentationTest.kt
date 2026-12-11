@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.instrumentation.activity.startup.TestAndroidClock
 import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.semconv.StartAttributes.START_TYPE_KEY
@@ -19,7 +20,6 @@ import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanBuilder
 import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.sdk.OpenTelemetrySdk
-import io.opentelemetry.sdk.common.Clock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -191,7 +191,7 @@ class ActivityLifecycleInstrumentationTest {
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns openTelemetry
         every { openTelemetryRum.sessionProvider } returns sessionProvider
-        every { openTelemetryRum.clock } returns Clock.getDefault()
+        every { openTelemetryRum.androidClock } returns TestAndroidClock
         return openTelemetryRum
     }
 
@@ -199,7 +199,7 @@ class ActivityLifecycleInstrumentationTest {
         val rum = mockk<OpenTelemetryRum>(relaxed = true)
         val otel = mockk<io.opentelemetry.api.OpenTelemetry>(relaxed = true)
         every { rum.openTelemetry } returns otel
-        every { rum.clock } returns Clock.getDefault()
+        every { rum.androidClock } returns TestAndroidClock
         return rum
     }
 }
