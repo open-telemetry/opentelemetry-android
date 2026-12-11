@@ -284,6 +284,47 @@ abstract class GenerateSemanticConventionsTask
         }
     }
 
+@org.gradle.api.tasks.CacheableTask
+abstract class ResolveTelemetryRegistryTask
+    @Inject
+    constructor(
+        private val execOps: ExecOperations,
+    ) : DefaultTask() {
+        @get:InputDirectory
+        @get:IgnoreEmptyDirectories
+        @get:PathSensitive(PathSensitivity.RELATIVE)
+        abstract val modelDir: DirectoryProperty
+
+        @get:InputFile
+        @get:PathSensitive(PathSensitivity.NONE)
+        abstract val weaverBinary: RegularFileProperty
+
+        @get:OutputFile
+        abstract val outputFile: RegularFileProperty
+
+        @TaskAction
+        fun run() {
+            val output = outputFile.get().asFile
+            output.parentFile.mkdirs()
+            execOps.exec {
+                commandLine(
+                    weaverBinary.get().asFile.absolutePath,
+                    "registry",
+                    "resolve",
+                    "-r",
+                    modelDir.get().asFile.absolutePath,
+                    "--skip-policies",
+                    "--include-unreferenced",
+                    "--format",
+                    "json",
+                    "--output",
+                    output.absolutePath,
+                    "--quiet",
+                )
+            }
+        }
+    }
+
 val weaverTarget = currentWeaverTarget(providers)
 val weaverExecutableName = if (weaverTarget.os == WeaverOs.WINDOWS) "weaver.exe" else "weaver"
 
@@ -304,6 +345,19 @@ val generateSemanticConventions =
         outputDir.set(layout.buildDirectory.dir("generated/semconv/kotlin"))
         weaverBinary.set(downloadWeaver.flatMap { it.weaverBinary })
     }
+
+val resolveTelemetryRegistry =
+    tasks.register<ResolveTelemetryRegistryTask>("resolveTelemetryRegistry") {
+        modelDir.set(layout.projectDirectory.dir("model"))
+        weaverBinary.set(downloadWeaver.flatMap { it.weaverBinary })
+        outputFile.set(layout.buildDirectory.file("telemetry-docs/resolved-registry.json"))
+    }
+
+configurations.consumable("telemetryRegistry") {
+    outgoing.artifact(resolveTelemetryRegistry.flatMap { it.outputFile }) {
+        builtBy(resolveTelemetryRegistry)
+    }
+}
 
 androidComponents {
     onVariants { variant ->
