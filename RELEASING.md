@@ -57,6 +57,9 @@ Ensure that the preparation PR (created above) has been first merged into the re
     The release will have release notes based on the CHANGELOG and will include `.zip` and
     `.tar.gz` bundles of the source code.
 
+For a 1.x maintenance release after `2.0.0` is published, select **Keep the current Latest GitHub release**
+when you run Release so the 2.x release keeps the Latest badge.
+
 > Please note that the artifacts are published into maven central, which tends to have a delay of
 > roughly half an hour, more or less, before making the newly published artifacts actually available
 > for fetching them.
