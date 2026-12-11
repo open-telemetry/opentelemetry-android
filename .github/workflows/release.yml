@@ -7,6 +7,10 @@ on:
       previous-release-tag:
         description: Previous release tag to compare against (for example, v1.8.1)
         type: string
+      keep-current-latest:
+        description: Keep the current Latest GitHub release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,6 +122,7 @@ jobs:
         name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP_CURRENT_LATEST: ${{ inputs.keep-current-latest }}
         run: |
           tag_ref="refs/tags/v$VERSION"
           if ! git show-ref --verify --quiet "$tag_ref"; then
@@ -125,7 +130,12 @@ jobs:
               --raw-field "ref=$tag_ref" --raw-field "sha=$GITHUB_SHA"
           fi
 
+          latest_option=()
+          if [[ "$KEEP_CURRENT_LATEST" == true ]]; then
+            latest_option+=(--latest=false)
+          fi
+
           gh release create --verify-tag \
                             --title "Version $VERSION" \
                             --notes-file /tmp/release-notes.txt \
-                            v$VERSION
+                            "${latest_option[@]}" "v$VERSION"
