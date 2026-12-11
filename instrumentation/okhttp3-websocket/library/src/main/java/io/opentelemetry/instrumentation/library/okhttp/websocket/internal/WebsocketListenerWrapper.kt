@@ -57,7 +57,7 @@ class WebsocketListenerWrapper(
     ) {
         val request = webSocket.request()
         WebsocketMessageEvent(
-            websocketMessageSize = text.encodeToByteArray().size.toLong(),
+            websocketMessageSize = text.utf8ByteCount(),
             websocketMessageType = WebsocketMessageTypeValues.TEXT.value,
         ).emit(logger) {
             setWebsocketAttributes(request)
@@ -89,6 +89,29 @@ class WebsocketListenerWrapper(
             setWebsocketAttributes(request)
         }
         delegate.onFailure(webSocket, t, response)
+    }
+
+    private fun String.utf8ByteCount(): Long {
+        var byteCount = 0L
+        var index = 0
+        while (index < length) {
+            val codePoint = Character.codePointAt(this, index)
+            byteCount +=
+                when {
+                    codePoint < 0x80 -> 1
+
+                    codePoint < 0x800 -> 2
+
+                    // The UTF-8 encoder replaces an unpaired surrogate with a single '?' byte.
+                    codePoint in 0xD800..0xDFFF -> 1
+
+                    codePoint < 0x10000 -> 3
+
+                    else -> 4
+                }
+            index += Character.charCount(codePoint)
+        }
+        return byteCount
     }
 
     private fun AttributesMutator.setWebsocketAttributes(request: Request) {
