@@ -21,7 +21,7 @@ binaryCompatValidator = "0.18.2"
 fragment = "1.9.1"
 koverGradlePlugin = "0.9.11"
 openTelemetryProto = "1.12.0-alpha"
-protobufKotlin = "4.36.2"
+protobufKotlin = "4.37.0"
 weaver = "0.29.0"
 
 # Minimum toolchain that a consumer of the published artifacts must be able to build with,
