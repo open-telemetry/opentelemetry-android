@@ -20,6 +20,7 @@ import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.sdk.OpenTelemetrySdk
+import io.opentelemetry.sdk.common.Clock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -193,6 +194,7 @@ internal class AnrInstrumentationTest {
         val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns openTelemetry
+        every { openTelemetryRum.clock } returns Clock.getDefault()
 
         return Pair(app, openTelemetryRum)
     }

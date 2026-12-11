@@ -3,47 +3,42 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class, IncubatingApi::class)
+
 package io.opentelemetry.android.instrumentation.anr
 
 import android.os.Handler
-import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.semconv.events.DeviceAnrEvent.Companion.DEVICE_ANR_EVENT_NAME
+import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.logs.LogRecordBuilder
-import io.opentelemetry.api.logs.Logger
-import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.logging.Logger
+import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
+import io.opentelemetry.kotlin.semconv.IncubatingApi
+import io.opentelemetry.kotlin.semconv.ThreadAttributes.THREAD_NAME
+import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 class AnrWatcherTest {
-    companion object {
-        @JvmField
-        @RegisterExtension
-        val testing: OpenTelemetryExtension = OpenTelemetryExtension.create()
-    }
+    @get:Rule
+    val otelTesting: OpenTelemetryRule = OpenTelemetryRule.create()
 
     private lateinit var handler: Handler
     private lateinit var mainThread: Thread
     private lateinit var logger: Logger
-    private lateinit var logRecordBuilder: LogRecordBuilder
 
     @Before
     fun setup() {
         handler = mockk()
         mainThread = Thread.currentThread()
-        logger = mockk()
-        logRecordBuilder = mockk(relaxed = true)
-
-        every { logger.logRecordBuilder() } returns logRecordBuilder
-        every { logRecordBuilder.setEventName(any()) } returns logRecordBuilder
-        every { logRecordBuilder.setAllAttributes(any<Attributes>()) } returns logRecordBuilder
-        every { logRecordBuilder.emit() } returns Unit
+        logger = otelTesting.openTelemetryKotlin.loggerProvider.getLogger("test")
     }
 
     @Test
@@ -53,7 +48,7 @@ class AnrWatcherTest {
             every { handler.post(any()) } returns false
             anrWatcher.run()
         }
-        verify { logger wasNot Called }
+        assertThat(otelTesting.logRecords).isEmpty()
     }
 
     @Test
@@ -68,7 +63,7 @@ class AnrWatcherTest {
 
             anrWatcher.run()
         }
-        verify { logger wasNot Called }
+        assertThat(otelTesting.logRecords).isEmpty()
     }
 
     @Test
@@ -86,7 +81,7 @@ class AnrWatcherTest {
             }
             anrWatcher.run()
         }
-        verify { logger wasNot Called }
+        assertThat(otelTesting.logRecords).isEmpty()
     }
 
     @Test
@@ -97,24 +92,52 @@ class AnrWatcherTest {
         for (i in 0..4) {
             anrWatcher.run()
         }
-        verify(exactly = 1) { logger.logRecordBuilder() }
-        verify(exactly = 1) { logRecordBuilder.setEventName(DEVICE_ANR_EVENT_NAME) }
-        verify(exactly = 1) { logRecordBuilder.setAllAttributes(any<Attributes>()) }
-        verify(exactly = 1) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).hasSize(1)
+        val record = otelTesting.logRecords.single()
+        assertThat(record.eventName).isEqualTo(DEVICE_ANR_EVENT_NAME)
+        assertThat(record.attributes.get(AttributeKey.stringKey(THREAD_NAME))).isEqualTo(mainThread.name)
+        assertThat(record.attributes.get(AttributeKey.stringKey(EXCEPTION_STACKTRACE))).isNotEmpty()
 
         for (i in 0..3) {
             anrWatcher.run()
         }
         // Still just the 1 time
-        verify(exactly = 1) { logger.logRecordBuilder() }
-        verify(exactly = 1) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).hasSize(1)
 
         anrWatcher.run()
 
-        verify(exactly = 2) { logger.logRecordBuilder() }
-        verify(exactly = 2) { logRecordBuilder.setEventName(DEVICE_ANR_EVENT_NAME) }
-        verify(exactly = 2) { logRecordBuilder.setAllAttributes(any<Attributes>()) }
-        verify(exactly = 2) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).hasSize(2)
+        assertThat(otelTesting.logRecords.map { it.eventName }).containsOnly(DEVICE_ANR_EVENT_NAME)
+    }
+
+    @Test
+    fun anr_extractorAttributesIncluded() {
+        val extracted =
+            Attributes
+                .builder()
+                .put("string", "value")
+                .put("boolean", true)
+                .put("long", 42L)
+                .put("double", 1.5)
+                .put(AttributeKey.stringArrayKey("strings"), listOf("a", "b"))
+                .put(AttributeKey.booleanArrayKey("booleans"), listOf(true, false))
+                .put(AttributeKey.longArrayKey("longs"), listOf(1L, 2L))
+                .put(AttributeKey.doubleArrayKey("doubles"), listOf(1.5, 2.5))
+                .build()
+        val extractor = EventAttributesExtractor<Array<StackTraceElement>> { _, _ -> extracted }
+        val anrWatcher = AnrWatcher(handler, mainThread, logger, listOf(extractor), 1)
+        every { handler.post(any()) } returns true
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+
+        val attributes =
+            otelTesting.logRecords
+                .single()
+                .attributes
+                .asMap()
+        assertThat(attributes).containsAllEntriesOf(extracted.asMap())
     }
 
     @Test
@@ -134,18 +157,18 @@ class AnrWatcherTest {
             anrWatcher.run()
         }
         assertThat(calls).isEqualTo(1)
-        verify(exactly = 0) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).isEmpty()
 
         // the counter was reset, so four more polls are not enough for another detection
         for (i in 0..3) {
             anrWatcher.run()
         }
         assertThat(calls).isEqualTo(1)
-        verify(exactly = 0) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).isEmpty()
 
         // the fifth poll completes the next cycle and the event is emitted
         anrWatcher.run()
         assertThat(calls).isEqualTo(2)
-        verify(exactly = 1) { logRecordBuilder.emit() }
+        assertThat(otelTesting.logRecords).hasSize(1)
     }
 }

@@ -13,10 +13,13 @@ import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.internal.services.Services.Companion.get
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
 /** Entry point for [AnrDetector].  */
+@OptIn(ExperimentalApi::class)
 @AutoService(AndroidInstrumentation::class)
 class AnrInstrumentation : AndroidInstrumentation {
     private val additionalExtractors: MutableList<EventAttributesExtractor<Array<StackTraceElement>>> =
@@ -62,7 +65,7 @@ class AnrInstrumentation : AndroidInstrumentation {
                 looper,
                 activeScheduler,
                 get(context).appLifecycle,
-                openTelemetryRum.openTelemetry,
+                openTelemetryRum.openTelemetryKotlin,
             )
         detector.start()
         anrDetector = detector

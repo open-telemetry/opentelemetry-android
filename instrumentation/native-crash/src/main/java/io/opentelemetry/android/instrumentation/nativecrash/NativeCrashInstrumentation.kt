@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-@file:OptIn(IncubatingApi::class)
+@file:OptIn(IncubatingApi::class, ExperimentalApi::class)
 
 package io.opentelemetry.android.instrumentation.nativecrash
 
@@ -23,13 +23,13 @@ import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryP
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryPhase.SNAPSHOT_READ
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryResult.COMPLETE
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryResult.RETRY_PENDING
+import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.android.semconv.internal.SemconvCompat.Companion.map
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionPublisher
-import io.opentelemetry.api.common.AttributeKey.stringKey
-import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.common.AttributesBuilder
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_MESSAGE
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_TYPE
@@ -331,26 +331,26 @@ internal class NativeCrashReporter(
         crashContext: NativeCrashContext?,
         snapshot: NativeCrashSnapshot?,
     ) {
-        val attributes = Attributes.builder()
-        attributes.put(stringKey(EXCEPTION_TYPE), record.signalName)
-        attributes.put(
-            stringKey(EXCEPTION_MESSAGE),
-            "Native crash signal ${record.signalName} (${record.signalNumber})",
-        )
-        snapshot
-            ?.let(::recoverFrames)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { attributes.put(stringKey(EXCEPTION_STACKTRACE), it.toStackTrace(snapshot.architecture)) }
-        crashContext?.addTo(attributes)
+        val stackTrace =
+            snapshot
+                ?.let(::recoverFrames)
+                ?.takeIf { it.isNotEmpty() }
+                ?.toStackTrace(snapshot.architecture)
 
-        openTelemetryRum.openTelemetry.logsBridge
-            .loggerBuilder("io.opentelemetry.native-crash")
-            .build()
-            .logRecordBuilder()
-            .setEventName(map("app.crash"))
-            .setTimestamp(record.timestamp)
-            .setAllAttributes(attributes.build())
-            .emit()
+        openTelemetryRum.openTelemetryKotlin.loggerProvider
+            .getLogger("io.opentelemetry.native-crash")
+            .emit(
+                eventName = map("app.crash"),
+                timestamp = record.timestamp.toEpochNanos(),
+            ) {
+                setStringAttribute(EXCEPTION_TYPE, record.signalName)
+                setStringAttribute(
+                    EXCEPTION_MESSAGE,
+                    "Native crash signal ${record.signalName} (${record.signalNumber})",
+                )
+                stackTrace?.let { setStringAttribute(EXCEPTION_STACKTRACE, it) }
+                crashContext?.addTo(this)
+            }
     }
 
     private fun recoverFrames(snapshot: NativeCrashSnapshot): List<NativeCrashFrame> =
@@ -836,7 +836,7 @@ internal data class NativeCrashContext(
             osName == null &&
             osVersion == null
 
-    fun addTo(attributes: AttributesBuilder) {
+    fun addTo(attributes: AttributesMutator) {
         attributes.putIfNotNull(SESSION_ID, sessionId)
         attributes.putIfNotNull(SERVICE_VERSION, serviceVersion)
         attributes.putIfNotNull(OS_NAME, osName)
@@ -854,11 +854,11 @@ private fun Context.currentCrashContext(openTelemetryRum: OpenTelemetryRum): Nat
     )
 }
 
-private fun AttributesBuilder.putIfNotNull(
+private fun AttributesMutator.putIfNotNull(
     key: String,
     value: String?,
 ) {
-    value?.takeIf { it.isNotBlank() }?.let { put(stringKey(key), it) }
+    value?.takeIf { it.isNotBlank() }?.let { setStringAttribute(key, it) }
 }
 
 private fun Properties.setIfNotNull(
@@ -878,3 +878,5 @@ private fun File.readProperties(): Properties =
 private const val NANOS_PER_SECOND = 1_000_000_000L
 
 private fun Long.toInstant(): Instant = Instant.ofEpochSecond(Math.floorDiv(this, NANOS_PER_SECOND), Math.floorMod(this, NANOS_PER_SECOND))
+
+private fun Instant.toEpochNanos(): Long = epochSecond * NANOS_PER_SECOND + nano

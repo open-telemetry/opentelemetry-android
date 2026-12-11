@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":session"))
     implementation(project(":instrumentation:common-api"))
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":semconv"))
     implementation(libs.androidx.core)
     implementation(libs.opentelemetry.semconv.kotlin)

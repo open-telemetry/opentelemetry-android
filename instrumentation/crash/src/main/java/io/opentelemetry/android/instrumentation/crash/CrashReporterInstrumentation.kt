@@ -10,8 +10,11 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
+import io.opentelemetry.android.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 
 /** Entrypoint for installing the crash reporting instrumentation.  */
+@OptIn(ExperimentalApi::class)
 @AutoService(AndroidInstrumentation::class)
 class CrashReporterInstrumentation : AndroidInstrumentation {
     private val additionalExtractors: MutableList<EventAttributesExtractor<CrashDetails>> =
@@ -35,7 +38,7 @@ class CrashReporterInstrumentation : AndroidInstrumentation {
         runtimeDetailsExtractor = runtimeExtractor
         val allExtractors = listOf(runtimeExtractor) + additionalExtractors
         val reporter = CrashReporter(allExtractors)
-        reporter.install(openTelemetryRum.openTelemetry)
+        reporter.install(openTelemetryRum.openTelemetryKotlin)
         crashReporter = reporter
     }
 
