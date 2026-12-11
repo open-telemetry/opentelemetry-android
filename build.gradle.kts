@@ -15,6 +15,7 @@ buildscript {
 }
 
 plugins {
+    id("otel.telemetry-docs-root")
     alias(libs.plugins.publishPlugin)
     id("org.jetbrains.kotlinx.kover") apply false
 }
