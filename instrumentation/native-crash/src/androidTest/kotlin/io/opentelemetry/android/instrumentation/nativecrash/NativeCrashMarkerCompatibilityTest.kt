@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
+import java.util.Properties
 
 @RunWith(AndroidJUnit4::class)
 class NativeCrashMarkerCompatibilityTest {
@@ -41,7 +42,7 @@ class NativeCrashMarkerCompatibilityTest {
     }
 
     @Test
-    fun nativeWriterAndKotlinReaderUseCompatibleMarkerFormat() {
+    fun nativeWriterPreservesTheCrashAndBoundsTheEscapedSession() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory =
             File(context.cacheDir, "native-crash-marker-compatibility").apply {
@@ -52,23 +53,35 @@ class NativeCrashMarkerCompatibilityTest {
         val timestampNanos = 1_783_598_400_123_456_789L
 
         System.loadLibrary("otel_android_native_crash")
-        assertThat(
-            NativeCrashTestJni.writeCrashMarker(
-                markerPath = store.crashRecordPath.absolutePath,
-                signalNumber = 11,
-                timestampEpochNanos = timestampNanos,
-            ),
-        ).isTrue()
 
-        assertThat(store.readCrashRecord())
-            .isEqualTo(
-                NativeCrashRecord(
-                    signalNumber = 11,
-                    timestamp = Instant.ofEpochSecond(1_783_598_400, 123_456_789),
-                ),
-            )
+        fun roundTrip(
+            property: ByteArray?,
+            expected: String,
+        ) {
+            assertThat(NativeCrashJni.configureCapture(null, null, property)).isTrue()
+            assertThat(NativeCrashTestJni.writeCrashMarker(store.crashRecordPath.path, 11, timestampNanos)).isTrue()
+            assertThat(store.crashRecordPath.readLines()).hasSize(3)
+            val record = requireNotNull(store.readCrashRecord())
+            assertThat(record.signalNumber).isEqualTo(11)
+            assertThat(record.timestamp).isEqualTo(Instant.ofEpochSecond(1_783_598_400, 123_456_789))
+            assertThat(readMarkerSession(store.crashRecordPath)).isEqualTo(expected)
+        }
+
+        val custom = " \t\\\nsecond=value\r\u2603\uD83D\uDE00"
+        val maxAscii = "x".repeat(500)
+        val maxEscaped = "\u2603".repeat(83) + "xy"
+        for (id in listOf(custom, maxAscii, maxEscaped)) roundTrip(sessionMarkerProperty(id), id)
+        for (id in listOf(maxEscaped + "z", maxAscii + "x", null, " \t")) roundTrip(sessionMarkerProperty(id), "")
+        val oversizedProperty = "session.id=${maxAscii}x\n".toByteArray(Charsets.US_ASCII)
+        roundTrip(oversizedProperty, "")
+        for (invalid in listOf("session.id=\\uZZZZ\n", "session.id=\\u2\n", "session.id=a\nb\n", "other=x\n")) {
+            roundTrip(invalid.toByteArray(Charsets.US_ASCII), "")
+        }
     }
 }
+
+internal fun readMarkerSession(marker: File): String? =
+    Properties().apply { marker.reader(Charsets.UTF_8).use { load(it) } }.getProperty("session.id")
 
 internal object NativeCrashTestJni {
     @JvmStatic
