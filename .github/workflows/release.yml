@@ -3,6 +3,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      keep-current-latest:
+        description: Keep the current Latest GitHub release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -97,8 +102,14 @@ jobs:
         name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP_CURRENT_LATEST: ${{ inputs.keep-current-latest }}
         run: |
+          latest_option=()
+          if [[ "$KEEP_CURRENT_LATEST" == true ]]; then
+            latest_option+=(--latest=false)
+          fi
+
           gh release create --target $GITHUB_REF_NAME \
                             --title "Version $VERSION" \
                             --notes-file /tmp/release-notes.txt \
-                            v$VERSION
+                            "${latest_option[@]}" "v$VERSION"
