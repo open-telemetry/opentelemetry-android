@@ -10,7 +10,6 @@ import io.mockk.mockk
 import io.opentelemetry.android.agent.FakeClock
 import io.opentelemetry.android.agent.FakeInstrumentationLoader
 import io.opentelemetry.android.config.OtelRumConfig
-import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import io.opentelemetry.android.semconv.internal.SemconvCompat
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -33,7 +32,7 @@ class SemanticConventionsConfigurationTest {
     @Test
     fun `defaults to true`() {
         val rumConfig = mockk<OtelRumConfig>()
-        every { rumConfig.setDiskBufferingConfig(any<DiskBufferingConfig>()) } returns rumConfig
+        every { rumConfig.setDiskBufferingConfig(any()) } returns rumConfig
         every { rumConfig.suppressInstrumentation(any<String>()) } returns rumConfig
         val otelConfig =
             OpenTelemetryConfiguration(
@@ -48,7 +47,7 @@ class SemanticConventionsConfigurationTest {
     @Test
     fun `can disable latest experimental semconv`() {
         val rumConfig = mockk<OtelRumConfig>()
-        every { rumConfig.setDiskBufferingConfig(any<DiskBufferingConfig>()) } returns rumConfig
+        every { rumConfig.setDiskBufferingConfig(any()) } returns rumConfig
         every { rumConfig.suppressInstrumentation(any<String>()) } returns rumConfig
         val otelConfig =
             OpenTelemetryConfiguration(
