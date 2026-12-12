@@ -33,7 +33,8 @@ The replayed event uses the original crash timestamp and includes:
 * `exception.type`
 * `exception.message`
 * `exception.stacktrace`, when a matching snapshot contains recoverable frames
-* `session.id`, when available
+* `session.id` from the marker when present. An empty value means the session was unknown.
+  Older markers without a session field use the saved crash context when available.
 * `service.version`, when available
 * `os.name`
 * `os.version`

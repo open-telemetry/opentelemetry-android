@@ -366,12 +366,31 @@ class NativeCrashReporterTest {
     }
 
     @Test
-    fun `replays a valid marker with crash-time context`() {
+    fun `legacy marker uses the saved crash session`() = checkSessionReplay(null)
+
+    @Test
+    fun `newer marker session overrides the saved session`() = checkSessionReplay("replacement")
+
+    @Test
+    fun `explicitly unknown marker session suppresses the saved session`() = checkSessionReplay("")
+
+    @Test
+    fun `replays an escaped custom marker session`() =
+        checkSessionReplay(
+            markerSession = "\\u0020\\u0009\\u005c\\u000anext=value\\u2603\\ud83d\\ude00",
+            expectedSession = " \t\\\nnext=value\u2603\uD83D\uDE00",
+        )
+
+    private fun checkSessionReplay(
+        markerSession: String?,
+        expectedSession: String = markerSession ?: "crashed-session",
+    ) {
         val store = FileNativeCrashStore(tempDir)
         writeMarker(
             signalNumber = 11,
             timestampNanos = 1_783_598_400_000_000_000L,
         )
+        markerSession?.let { markerFile().appendText("session.id=$it\n") }
         writeContext(crashContext("crashed"))
 
         reporter(store).replayPreviousCrash()
@@ -384,7 +403,7 @@ class NativeCrashReporterTest {
         assertThat(log.attributes.get(stringKey(EXCEPTION_TYPE))).isEqualTo("SIGSEGV")
         assertThat(log.attributes.get(stringKey(EXCEPTION_MESSAGE)))
             .isEqualTo("Native crash signal SIGSEGV (11)")
-        assertThat(log.attributes.get(stringKey(SESSION_ID))).isEqualTo("crashed-session")
+        assertThat(log.attributes.get(stringKey(SESSION_ID))).isEqualTo(expectedSession)
         assertThat(log.attributes.get(stringKey(SERVICE_VERSION))).isEqualTo("crashed-version")
         assertThat(log.attributes.get(stringKey(OS_NAME))).isEqualTo("crashed-os")
         assertThat(log.attributes.get(stringKey(OS_VERSION))).isEqualTo("crashed-os-version")

@@ -342,6 +342,8 @@ internal class NativeCrashReporter(
             ?.takeIf { it.isNotEmpty() }
             ?.let { attributes.put(stringKey(EXCEPTION_STACKTRACE), it.toStackTrace(snapshot.architecture)) }
         crashContext?.addTo(attributes)
+        // Legacy markers have no session field. New markers describe the instant of the signal.
+        record.sessionId?.let { attributes.put(stringKey(SESSION_ID), it) }
 
         openTelemetryRum.openTelemetry.logsBridge
             .loggerBuilder("io.opentelemetry.native-crash")
@@ -694,6 +696,7 @@ internal class FileNativeCrashStore(
             NativeCrashRecord(
                 signalNumber = signalNumber,
                 timestamp = timestamp,
+                sessionId = getProperty(SESSION_ID),
             )
         }.getOrNull()
     }
@@ -810,6 +813,7 @@ internal class FileNativeCrashStore(
 internal data class NativeCrashRecord(
     val signalNumber: Int,
     val timestamp: Instant,
+    val sessionId: String? = null,
 ) {
     val signalName: String =
         when (signalNumber) {
