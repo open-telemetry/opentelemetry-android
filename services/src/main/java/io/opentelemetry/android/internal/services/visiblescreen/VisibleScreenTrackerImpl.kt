@@ -88,12 +88,13 @@ internal class VisibleScreenTrackerImpl internal constructor(
         }
 
     override fun activityResumed(activity: Activity) {
-        lastResumedActivity.set(TrackedScreen(activity.javaClass))
+        lastResumedActivity.set(TrackedScreen.from(activity))
     }
 
     override fun activityPaused(activity: Activity) {
-        previouslyLastResumedActivity.set(TrackedScreen(activity.javaClass))
-        clearIfMatches(lastResumedActivity, activity.javaClass)
+        val tracked = TrackedScreen.from(activity)
+        previouslyLastResumedActivity.set(tracked)
+        clearIfMatches(lastResumedActivity, tracked)
     }
 
     override fun fragmentResumed(fragment: Fragment) {
@@ -105,7 +106,7 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is DialogFragment) {
             previouslyLastResumedFragment.set(lastResumedFragment.get())
         }
-        lastResumedFragment.set(TrackedScreen(fragment.javaClass))
+        lastResumedFragment.set(TrackedScreen.from(fragment))
     }
 
     override fun fragmentPaused(fragment: Fragment) {
@@ -113,29 +114,34 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is NavHost) {
             return
         }
+        val tracked = TrackedScreen.from(fragment)
         if (fragment is DialogFragment) {
             lastResumedFragment.set(previouslyLastResumedFragment.get())
         } else {
-            clearIfMatches(lastResumedFragment, fragment.javaClass)
+            clearIfMatches(lastResumedFragment, tracked)
         }
-        previouslyLastResumedFragment.set(TrackedScreen(fragment.javaClass))
+        previouslyLastResumedFragment.set(tracked)
     }
 
     private fun clearIfMatches(
         ref: AtomicReference<TrackedScreen?>,
-        screenClass: Class<*>,
+        expected: TrackedScreen,
     ) {
         while (true) {
             val current = ref.get() ?: return
-            if (current.screenClass !== screenClass) return
+            if (current != expected) return
             if (ref.compareAndSet(current, null)) return
         }
     }
 
-    private class TrackedScreen(
-        val screenClass: Class<*>,
-        val name: String = screenClass.simpleName,
-    )
+    private data class TrackedScreen(
+        val identity: Int,
+        val name: String,
+    ) {
+        companion object {
+            fun from(screen: Any): TrackedScreen = TrackedScreen(System.identityHashCode(screen), screen.javaClass.simpleName)
+        }
+    }
 
     override fun close() {
         application?.let {

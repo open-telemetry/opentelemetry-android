@@ -226,6 +226,22 @@ internal class VisibleScreenTrackerTest {
         assertEquals("unknown", visibleScreenTracker.currentlyVisibleScreen)
     }
 
+    @Test
+    fun sameClassDifferentInstancesDoNotClearEachOther() {
+        val visibleScreenTracker = this.visibleScreenService
+        val fragment1 = ContainerA.SameNameFragment()
+        val fragment2 = ContainerA.SameNameFragment()
+
+        visibleScreenTracker.fragmentResumed(fragment1)
+        visibleScreenTracker.fragmentResumed(fragment2)
+        visibleScreenTracker.fragmentPaused(fragment1)
+
+        assertEquals("SameNameFragment", visibleScreenTracker.currentlyVisibleScreen)
+
+        visibleScreenTracker.fragmentPaused(fragment2)
+        assertEquals("unknown", visibleScreenTracker.currentlyVisibleScreen)
+    }
+
     private val visibleScreenService: VisibleScreenTracker
         get() = VisibleScreenTrackerImpl(application)
 
