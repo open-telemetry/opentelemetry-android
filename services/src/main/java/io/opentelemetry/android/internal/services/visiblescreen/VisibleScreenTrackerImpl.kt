@@ -33,10 +33,10 @@ import java.util.concurrent.atomic.AtomicReference
 internal class VisibleScreenTrackerImpl internal constructor(
     context: Context,
 ) : VisibleScreenTracker {
-    private val lastResumedActivity = AtomicReference<Class<*>?>()
-    private val previouslyLastResumedActivity = AtomicReference<Class<*>?>()
-    private val lastResumedFragment = AtomicReference<Class<*>?>()
-    private val previouslyLastResumedFragment = AtomicReference<Class<*>?>()
+    private val lastResumedActivity = AtomicReference<TrackedScreen?>()
+    private val previouslyLastResumedActivity = AtomicReference<TrackedScreen?>()
+    private val lastResumedFragment = AtomicReference<TrackedScreen?>()
+    private val previouslyLastResumedFragment = AtomicReference<TrackedScreen?>()
     private val activityLifecycleTracker by lazy { buildActivitiesTracker() }
     private val fragmentLifecycleTrackerRegisterer by lazy { buildFragmentsTrackerRegisterer() }
 
@@ -69,31 +69,31 @@ internal class VisibleScreenTrackerImpl internal constructor(
         get() {
             val previouslyLastFragment = previouslyLastResumedFragment.get()
             if (previouslyLastFragment != null) {
-                return previouslyLastFragment.simpleName
+                return previouslyLastFragment.name
             }
-            return previouslyLastResumedActivity.get()?.simpleName
+            return previouslyLastResumedActivity.get()?.name
         }
 
     override val currentlyVisibleScreen: String
         get() {
             val lastFragment = lastResumedFragment.get()
             if (lastFragment != null) {
-                return lastFragment.simpleName
+                return lastFragment.name
             }
             val lastActivity = lastResumedActivity.get()
             if (lastActivity != null) {
-                return lastActivity.simpleName
+                return lastActivity.name
             }
             return "unknown"
         }
 
     override fun activityResumed(activity: Activity) {
-        lastResumedActivity.set(activity.javaClass)
+        lastResumedActivity.set(TrackedScreen(activity.javaClass))
     }
 
     override fun activityPaused(activity: Activity) {
-        previouslyLastResumedActivity.set(activity.javaClass)
-        lastResumedActivity.compareAndSet(activity.javaClass, null)
+        previouslyLastResumedActivity.set(TrackedScreen(activity.javaClass))
+        clearIfMatches(lastResumedActivity, activity.javaClass)
     }
 
     override fun fragmentResumed(fragment: Fragment) {
@@ -105,7 +105,7 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is DialogFragment) {
             previouslyLastResumedFragment.set(lastResumedFragment.get())
         }
-        lastResumedFragment.set(fragment.javaClass)
+        lastResumedFragment.set(TrackedScreen(fragment.javaClass))
     }
 
     override fun fragmentPaused(fragment: Fragment) {
@@ -116,10 +116,26 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is DialogFragment) {
             lastResumedFragment.set(previouslyLastResumedFragment.get())
         } else {
-            lastResumedFragment.compareAndSet(fragment.javaClass, null)
+            clearIfMatches(lastResumedFragment, fragment.javaClass)
         }
-        previouslyLastResumedFragment.set(fragment.javaClass)
+        previouslyLastResumedFragment.set(TrackedScreen(fragment.javaClass))
     }
+
+    private fun clearIfMatches(
+        ref: AtomicReference<TrackedScreen?>,
+        screenClass: Class<*>,
+    ) {
+        while (true) {
+            val current = ref.get() ?: return
+            if (current.screenClass !== screenClass) return
+            if (ref.compareAndSet(current, null)) return
+        }
+    }
+
+    private class TrackedScreen(
+        val screenClass: Class<*>,
+        val name: String = screenClass.simpleName,
+    )
 
     override fun close() {
         application?.let {
