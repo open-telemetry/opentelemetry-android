@@ -11,8 +11,13 @@ if [[ -n "${PREVIOUS_RELEASE_TAG:-}" ]]; then
     echo "The previous release tag must differ from v$1" >&2
     exit 1
   fi
-  if ! git rev-parse --verify --quiet "refs/tags/$PREVIOUS_RELEASE_TAG^{commit}" > /dev/null; then
+  tag_ref="refs/tags/$PREVIOUS_RELEASE_TAG"
+  if ! git rev-parse --verify --quiet "$tag_ref^{commit}" > /dev/null; then
     echo "Previous release tag $PREVIOUS_RELEASE_TAG was not found" >&2
+    exit 1
+  fi
+  if git merge-base --is-ancestor HEAD "$tag_ref"; then
+    echo "Previous release tag $PREVIOUS_RELEASE_TAG leaves no commits to release" >&2
     exit 1
   fi
   echo "$prior_version"
