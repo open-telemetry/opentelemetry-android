@@ -58,10 +58,7 @@ class HttpExportConfiguration internal constructor() {
     var sslContext: SSLContextConnectivity?
         get() = sslContextConnectivity
 
-        @Deprecated(
-            "Use the sslContext(sslContext, trustManager) function instead.",
-            ReplaceWith("sslContext(value.sslContext, value.sslX509TrustManager)"),
-        )
+        @Deprecated("Use the sslContext(sslContext, trustManager) function instead.")
         set(value) {
             sslContextConnectivity = value
         }
@@ -101,10 +98,7 @@ class HttpExportConfiguration internal constructor() {
     var clientTls: ClientTlsConnectivity?
         get() = clientTlsConnectivity
 
-        @Deprecated(
-            "Use the clientTls(privateKeyPem, certificatePem) function instead.",
-            ReplaceWith("clientTls(value.privateKeyPem, value.certificatePem)"),
-        )
+        @Deprecated("Use the clientTls(privateKeyPem, certificatePem) function instead.")
         set(value) {
             clientTlsConnectivity = value
         }
