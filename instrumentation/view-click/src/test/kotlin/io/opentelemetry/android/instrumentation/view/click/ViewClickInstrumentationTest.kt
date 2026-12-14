@@ -955,10 +955,8 @@ class ViewClickInstrumentationTest {
 
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger =
-                    openTelemetryRule.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
                         .loggerProvider
                         .getLogger("test"),
             )
@@ -987,10 +985,8 @@ class ViewClickInstrumentationTest {
 
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger =
-                    openTelemetryRule.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
                         .loggerProvider
                         .getLogger("test"),
             )
@@ -1019,10 +1015,8 @@ class ViewClickInstrumentationTest {
 
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger =
-                    openTelemetryRule.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
                         .loggerProvider
                         .getLogger("test"),
             )
@@ -1040,19 +1034,16 @@ class ViewClickInstrumentationTest {
         every { window.callback = any() } answers { currentCallback = firstArg() }
 
         val kotlinLogger =
-            openTelemetryRule.openTelemetry
-                .toOtelKotlinApi()
+            openTelemetryRule.openTelemetryKotlin
                 .loggerProvider
                 .getLogger("test")
         val oldGenerator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger = kotlinLogger,
+                eventLogger = kotlinLogger,
             )
         val newGenerator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRule.openTelemetry.logsBridge.get("test"),
-                clickEventLogger = kotlinLogger,
+                eventLogger = kotlinLogger,
             )
 
         val staleWrapper = WindowCallbackWrapper(callback, oldGenerator)
