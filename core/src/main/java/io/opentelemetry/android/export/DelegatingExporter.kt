@@ -66,7 +66,7 @@ internal class DelegatingExporter<D, T>(
         // Exporting outside the synchronized block could lead to an out-of-order export
         // but export order shouldn't matter so this is fine. It's better to avoid calling external
         // code from within the synchronized block.
-        pendingExport?.setTo(delegate.doExport(buffer))
+        pendingExport?.setTo(delegate.doExport(buffer.toList()))
         pendingFlush?.setTo(delegate.doFlush())
         pendingShutdown?.setTo(delegate.doShutdown())
         synchronized(lock) {
