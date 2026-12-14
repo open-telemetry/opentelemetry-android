@@ -12,6 +12,9 @@ groups:
     type: event
     name: app.screen.longpress
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a long press on the screen of an application.
     attributes:
@@ -31,6 +34,9 @@ groups:
     type: event
     name: app.widget.longpress
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a long press on an application widget.
     attributes:
@@ -54,6 +60,9 @@ groups:
     type: event
     name: app.screen.scroll
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a scroll on the screen of an application.
     attributes:
@@ -77,6 +86,9 @@ groups:
     type: event
     name: app.widget.scroll
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a scroll on an application widget.
     attributes:
@@ -104,6 +116,9 @@ groups:
     type: event
     name: app.screen.fling
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a fling on the screen of an application.
     attributes:
@@ -127,6 +142,9 @@ groups:
     type: event
     name: app.widget.fling
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event represents a fling on an application widget.
     attributes:
@@ -250,18 +268,27 @@ groups:
     type: event
     name: websocket.close
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket closed.
   - id: event.websocket.error
     type: event
     name: websocket.error
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket failed.
   - id: event.websocket.message
     type: event
     name: websocket.message
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket message was received.
     attributes:
@@ -273,5 +300,8 @@ groups:
     type: event
     name: websocket.open
     stability: development
+    annotations:
+      opentelemetry_android:
+        kotlin_logger_emit: true
     brief: >
       This event indicates that a WebSocket opened.

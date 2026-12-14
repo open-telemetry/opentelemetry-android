@@ -9,13 +9,13 @@ import android.app.Activity
 import android.app.Application.ActivityLifecycleCallbacks
 import android.os.Bundle
 import android.util.Log
+import io.opentelemetry.android.AndroidClock
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.internal.services.visiblescreen.activities.DefaultingActivityLifecycleCallbacks
 import io.opentelemetry.android.semconv.StartAttributes.START_TYPE_KEY
 import io.opentelemetry.android.semconv.StartAttributes.StartTypeValues
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.Tracer
-import io.opentelemetry.sdk.common.Clock
 import java.util.concurrent.TimeUnit
 
 internal class AppStartupTimer {
@@ -36,7 +36,7 @@ internal class AppStartupTimer {
 
     fun start(
         tracer: Tracer,
-        clock: Clock,
+        clock: AndroidClock,
     ): Span {
         // guard against a double-start and just return what's already in flight.
         startupSpan?.let {

@@ -52,4 +52,6 @@ internal class WindowCallbackWrapper(
     ): ActionMode? = this.callback.onWindowStartingActionMode(callback, type)
 
     fun unwrap(): Callback = callback
+
+    fun isOwnedBy(generator: ViewClickEventGenerator): Boolean = viewClickEventGenerator === generator
 }
