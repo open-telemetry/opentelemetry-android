@@ -10,20 +10,26 @@
 from_version=$1
 source_branch=${2:-main}
 
-# get the date of the first commit that was not in the from_version
-from=$(git log --reverse --pretty=format:"%cI" "$from_version..HEAD" | head -1)
-
-# get the last commit on the source branch that was included in the release
-source_commit=$(git merge-base "refs/remotes/origin/$source_branch" HEAD)
-to=$(git log -1 --pretty=format:"%cI" "$source_commit")
+search_query="repo:$GITHUB_REPOSITORY is:pr base:$source_branch is:merged"
+patch_commits=null
+if [[ ${VERSION_PATCH:-0} == 0 ]]; then
+  from=$(git log --reverse --pretty=format:"%cI" "$from_version..HEAD" | head -1)
+  source_commit=$(git merge-base "refs/remotes/origin/$source_branch" HEAD)
+  to=$(git log -1 --pretty=format:"%cI" "$source_commit")
+  search_query="$search_query merged:$from..$to"
+else
+  commits=$(git rev-list --first-parent "$from_version..HEAD")
+  patch_commits=$(jq -cn --arg commits "$commits" '$commits | split("\n")')
+fi
 
 # shellcheck disable=SC2016 # "Expressions don't expand in single quotes"
-contributors1=$(gh api graphql --paginate -F q="repo:$GITHUB_REPOSITORY is:pr base:$source_branch is:merged merged:$from..$to" -f query='
+pull_requests=$(gh api graphql --paginate -F q="$search_query" -f query='
 query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
     edges {
       node {
         ... on PullRequest {
+          mergeCommit { oid }
           author { login }
           reviews(first: 100) {
             nodes {
@@ -48,10 +54,16 @@ query($q: String!, $endCursor: String) {
       endCursor
     }
   }
-}' --jq '.data.search.edges.[].node.author.login,
-       .data.search.edges.[].node.reviews.nodes.[].author.login,
-       .data.search.edges.[].node.comments.nodes.[].author.login,
-       .data.search.edges.[].node.closingIssuesReferences.nodes.[].author.login')
+}')
+
+contributors1=$(jq -r --argjson patch_commits "$patch_commits" '
+  .data.search.edges[].node
+  | select($patch_commits == null or (.mergeCommit.oid as $oid | $patch_commits | index($oid) != null))
+  | .author.login,
+    .reviews.nodes[].author.login,
+    .comments.nodes[].author.login,
+    .closingIssuesReferences.nodes[].author.login
+' <<< "$pull_requests")
 
 # this query captures authors of issues which have had PRs in the current range reference the issue
 # but not necessarily through closingIssuesReferences (e.g. addressing just a part of an issue)

@@ -54,8 +54,9 @@ Ensure that the preparation PR (created above) has been first merged into the re
   on the source branch.
 - Run the [Release workflow](https://github.com/open-telemetry/opentelemetry-android/actions/workflows/release.yml).
   - In **Run workflow**, select the per-minor release branch, such as `release/v1.10.x`.
-  - Set **Branch used to prepare this release** to the source branch. For a maintenance release
-    from `release/v1.10.x`, select `release/v1.x`. For `release/v2.0.x`, select `main`.
+  - For a minor or major release, set **Branch used to prepare this release** to the source branch.
+    For a 1.x minor release from `release/v1.10.x`, select `release/v1.x`. For `release/v2.0.x`, select `main`.
+  - For a patch release, the workflow uses the selected per-minor branch as its source.
   - This workflow will publish the artifacts to maven central and will publish a GitHub release.
     The release will have release notes based on the CHANGELOG and will include `.zip` and
     `.tar.gz` bundles of the source code.

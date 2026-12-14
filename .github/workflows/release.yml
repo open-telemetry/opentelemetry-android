@@ -43,12 +43,14 @@ jobs:
       - name: Set environment variables
         run: |
           version=$(.github/scripts/get-version.sh)
-          if [[ $RELEASE_SOURCE_BRANCH == release/v1.x && $version != 1.* ]]; then
+          version_json=$(.github/scripts/parse-version.sh "$version")
+          patch=$(echo "$version_json" | jq -r '.patch')
+          if [[ $patch != 0 ]]; then
+            RELEASE_SOURCE_BRANCH=$GITHUB_REF_NAME
+          elif [[ $RELEASE_SOURCE_BRANCH == release/v1.x && $version != 1.* ]]; then
             echo "Only 1.x releases can use release/v1.x as their source"
             exit 1
           fi
-          version_json=$(.github/scripts/parse-version.sh "$version")
-          patch=$(echo "$version_json" | jq -r '.patch')
           
           # Getting prior version to create release notes
           prior_version=$(".github/scripts/get-prior-version.sh" "$version")
@@ -66,11 +68,13 @@ jobs:
           
           echo "VERSION=$version" >> $GITHUB_ENV
           echo "VERSION_PATCH=$patch" >> $GITHUB_ENV
+          echo "RELEASE_SOURCE_BRANCH=$RELEASE_SOURCE_BRANCH" >> "$GITHUB_ENV"
           echo "PRIOR_VERSION=$prior_version" >> $GITHUB_ENV
           echo "INST_VERSION=$inst_version" >> $GITHUB_ENV
           echo "OTEL_SDK_VERSION=$sdk_version" >> $GITHUB_ENV
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.VERSION_PATCH == '0'
         with:
           persist-credentials: false
           ref: refs/heads/${{ env.RELEASE_SOURCE_BRANCH }}
