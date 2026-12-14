@@ -39,6 +39,9 @@ Use `main` before the cutover. After the cutover, use `release/v1.x` for 1.x and
 - Merge a pull request to the source branch that updates `CHANGELOG.md`.
     - The heading for the unreleased entries must be `## Unreleased`.
     - Use [this action](https://github.com/open-telemetry/opentelemetry-android/actions/workflows/draft-change-log-entries.yaml) as a starting point for writing the change log entries. It will print a draft in the console that you can copy to create your PR.
+    - Leave **Previous release tag to compare against** blank for the default. To use a different
+      baseline, such as the latest patch or a specific 1.x release for `2.0.0`, enter the same
+      `v`-prefixed tag in the changelog draft and Release workflows.
 - Go to the
   [prepare-release-branch action](https://github.com/open-telemetry/opentelemetry-android/actions/workflows/prepare-release-branch.yml)
   in GitHub and select the source branch when you click "Run workflow".
@@ -48,7 +51,9 @@ Use `main` before the cutover. After the cutover, use `release/v1.x` for 1.x and
 
 ## Run the release
 
-Ensure that the preparation PR (created above) has been first merged into the release branch.
+Before publishing to Maven Central, Release checks the per-minor branch for the
+`## Version <version> (<date>)` heading created by the preparation PR. The GitHub release tag
+points to the commit the workflow builds.
 
 - For minor and major releases, the workflow also checks for the versioned changelog entry
   on the source branch.

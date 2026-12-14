@@ -38,7 +38,7 @@ class OpenTelemetryRumKtxTest {
                 ).build()
         rum = mockk<OpenTelemetryRum>()
         every { rum.openTelemetry } returns sdk
-        every { rum.clock } returns FIXED_CLOCK
+        every { rum.androidClock } returns FIXED_ANDROID_CLOCK
     }
 
     @Test
@@ -75,6 +75,13 @@ class OpenTelemetryRumKtxTest {
 
         val FIXED_CLOCK =
             object : Clock {
+                override fun now(): Long = SDK_TIME_NANOS
+
+                override fun nanoTime(): Long = SDK_TIME_NANOS
+            }
+
+        val FIXED_ANDROID_CLOCK =
+            object : AndroidClock {
                 override fun now(): Long = SDK_TIME_NANOS
 
                 override fun nanoTime(): Long = SDK_TIME_NANOS
