@@ -43,7 +43,9 @@ Next, we need to prepare the release. This creates a versioned release branch, T
 
 ## Run the release
 
-Ensure that the preparation PR (created above) has been first merged into the release branch.
+Before publishing to Maven Central, Release checks the per-minor branch for the
+`## Version <version> (<date>)` heading created by the preparation PR. The GitHub release tag
+points to the commit the workflow builds.
 
 - The "prepare" step above should have created a PR that updates the version number in
   `gradle.properties`. This PR must be approved and merged before the release workflow is started,

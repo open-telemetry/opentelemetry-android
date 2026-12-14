@@ -79,6 +79,20 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Verify release changelog and tag
+        run: |
+          if ! grep -Eq "^## Version ${VERSION//./\\.} " CHANGELOG.md; then
+            echo "CHANGELOG.md on the release branch is missing the heading for $VERSION"
+            exit 1
+          fi
+
+          tag_ref="refs/tags/v$VERSION"
+          if git show-ref --verify --quiet "$tag_ref" &&
+             [[ $(git rev-parse "$tag_ref^{commit}") != "$GITHUB_SHA" ]]; then
+            echo "$tag_ref already points to a different commit"
+            exit 1
+          fi
+
       - name: Build and publish artifacts
         run: ./gradlew publishToSonatype closeAndReleaseSonatypeStagingRepository -Pfinal=true --no-build-cache --no-configuration-cache --no-parallel
         env:
@@ -98,7 +112,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create --target $GITHUB_REF_NAME \
+          tag_ref="refs/tags/v$VERSION"
+          if ! git show-ref --verify --quiet "$tag_ref"; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" --silent \
+              --raw-field "ref=$tag_ref" --raw-field "sha=$GITHUB_SHA"
+          fi
+
+          gh release create --verify-tag \
                             --title "Version $VERSION" \
                             --notes-file /tmp/release-notes.txt \
                             v$VERSION
