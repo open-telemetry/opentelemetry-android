@@ -52,7 +52,7 @@ class HttpExportConfiguration internal constructor() {
     private var clientTlsConnectivity: ClientTlsConnectivity? = null
 
     /**
-     * Default SSL context for all export requests.
+     * Default SSL context for all export requests. Cannot be combined with [clientTls].
      */
     @Deprecated("Use the sslContext(sslContext, trustManager) function instead.")
     var sslContext: SSLContextConnectivity?
@@ -94,7 +94,7 @@ class HttpExportConfiguration internal constructor() {
 
     /**
      * Sets ths client key and the certificate chain to use for verifying client
-     * for all requests when TLS is enabled.
+     * for all requests when TLS is enabled. Cannot be combined with [sslContext].
      */
     @Incubating
     @Deprecated("Use the clientTls(privateKeyPem, certificatePem) function instead.")

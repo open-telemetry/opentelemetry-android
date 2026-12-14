@@ -33,7 +33,8 @@ The replayed event uses the original crash timestamp and includes:
 * `exception.type`
 * `exception.message`
 * `exception.stacktrace`, when a matching snapshot contains recoverable frames
-* `session.id`, when available
+* `session.id` from the marker when present. An empty value means the session was unknown.
+  Older markers without a session field use the saved crash context when available.
 * `service.version`, when available
 * `os.name`
 * `os.version`
@@ -55,6 +56,9 @@ The module is discovered and installed automatically when it is present on the r
 It persists the current process context and enables capture before replaying older launches on a
 separate background executor. Session-context updates do not wait for replay. The legacy flat files
 are replayed in place; they are never moved or overwritten by new capture.
+
+Shutting down the SDK stops its session observer and skips capture setup that is still queued.
+Late callbacks cannot overwrite the saved session of a replacement SDK in the same process.
 
 At most eight previous launch directories are replayed per startup, newest first. Older directories
 are pruned, so prolonged crash loops can discard the oldest pending reports. An I/O failure can leave
