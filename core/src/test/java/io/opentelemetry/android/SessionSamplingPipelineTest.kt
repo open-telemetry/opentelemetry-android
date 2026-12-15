@@ -13,7 +13,6 @@ import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import io.opentelemetry.android.features.diskbuffering.SignalFromDiskExporter
 import io.opentelemetry.android.internal.initialization.InitializationEvents
 import io.opentelemetry.android.internal.processors.SessionIdRatioBasedPredicate
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.common.Attributes
@@ -51,7 +50,6 @@ class SessionSamplingPipelineTest {
     @Before
     fun setup() {
         previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Services.set(mockk(relaxed = true))
         InitializationEvents.set(mockk(relaxed = true))
         SignalFromDiskExporter.resetForTesting()
     }
@@ -59,7 +57,6 @@ class SessionSamplingPipelineTest {
     @After
     fun cleanup() {
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
-        Services.set(null)
         InitializationEvents.resetForTest()
         SignalFromDiskExporter.resetForTesting()
         clearAllMocks()
@@ -291,7 +288,7 @@ class SessionSamplingPipelineTest {
                 minFileAgeForReadMillis = 200,
             ),
         )
-        return OpenTelemetryRumBuilder(RuntimeEnvironment.getApplication(), config)
+        return OpenTelemetryRumBuilder(RuntimeEnvironment.getApplication(), config) { mockk(relaxed = true) }
             .setSessionProvider(provider)
             .addOtelReadyListener { sdk = it as OpenTelemetrySdk }
             .setExportScheduleEnablement(mockk(relaxed = true))

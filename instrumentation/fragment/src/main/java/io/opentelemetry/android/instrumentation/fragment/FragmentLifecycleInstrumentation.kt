@@ -15,13 +15,17 @@ import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.Constants.INSTRUMENTATION_SCOPE
 import io.opentelemetry.android.instrumentation.common.DefaultScreenNameExtractor
 import io.opentelemetry.android.instrumentation.common.ScreenNameExtractor
-import io.opentelemetry.android.internal.services.Services
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.internal.services.visiblescreen.fragments.RumFragmentActivityRegisterer
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.Tracer
 
 @AutoService(AndroidInstrumentation::class)
-class FragmentLifecycleInstrumentation : AndroidInstrumentation {
+class FragmentLifecycleInstrumentation internal constructor(
+    private val visibleScreenTracker: (Context) -> VisibleScreenTracker,
+) : AndroidInstrumentation {
+    constructor() : this({ VisibleScreenTracker.get(it) })
+
     private var screenNameExtractor: ScreenNameExtractor = DefaultScreenNameExtractor
     private var tracerCustomizer: (Tracer) -> Tracer = { it }
     private var activityLifecycleCallbacks: ActivityLifecycleCallbacks? = null
@@ -41,7 +45,7 @@ class FragmentLifecycleInstrumentation : AndroidInstrumentation {
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val app = context as? Application ?: return
-        val callbacks = buildFragmentRegisterer(context, openTelemetryRum.openTelemetry)
+        val callbacks = buildFragmentRegisterer(visibleScreenTracker(context), openTelemetryRum.openTelemetry)
         app.registerActivityLifecycleCallbacks(callbacks)
         activityLifecycleCallbacks = callbacks
     }
@@ -56,10 +60,9 @@ class FragmentLifecycleInstrumentation : AndroidInstrumentation {
     }
 
     private fun buildFragmentRegisterer(
-        context: Context,
+        visibleScreenService: VisibleScreenTracker,
         openTelemetry: OpenTelemetry,
     ): ActivityLifecycleCallbacks {
-        val visibleScreenService = Services.get(context).visibleScreenTracker
         val delegateTracer: Tracer = openTelemetry.getTracer(INSTRUMENTATION_SCOPE)
         val fragmentLifecycle =
             RumFragmentLifecycleCallbacks(

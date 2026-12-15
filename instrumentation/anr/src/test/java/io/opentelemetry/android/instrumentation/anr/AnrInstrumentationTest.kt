@@ -15,7 +15,6 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.api.OpenTelemetry
@@ -94,7 +93,7 @@ internal class AnrInstrumentationTest {
     @Test
     fun shouldNotCreateSchedulerUntilInstall() {
         var factoryCallCount = 0
-        val instrumentation = AnrInstrumentation()
+        val instrumentation = AnrInstrumentation { appLifecycle }
         instrumentation.setMainLooper(mainLooper)
         instrumentation.setSchedulerFactory {
             factoryCallCount++
@@ -126,7 +125,7 @@ internal class AnrInstrumentationTest {
     fun shouldSupportReinstallAfterUninstall() {
         val (context, openTelemetryRum) = createTestDependencies()
         val schedulers = mutableListOf<ScheduledExecutorService>()
-        val instrumentation = AnrInstrumentation()
+        val instrumentation = AnrInstrumentation { appLifecycle }
         instrumentation.setMainLooper(mainLooper)
         instrumentation.setSchedulerFactory {
             val s = mockk<ScheduledExecutorService>(relaxed = true)
@@ -178,7 +177,7 @@ internal class AnrInstrumentationTest {
     }
 
     private fun createInstrumentation(): AnrInstrumentation {
-        val instrumentation = AnrInstrumentation()
+        val instrumentation = AnrInstrumentation { appLifecycle }
         instrumentation.setMainLooper(mainLooper)
         instrumentation.setSchedulerFactory { scheduler }
         return instrumentation
@@ -186,9 +185,6 @@ internal class AnrInstrumentationTest {
 
     private fun createTestDependencies(): Pair<Application, OpenTelemetryRum> {
         val app = mockk<Application>()
-        val services = mockk<Services>()
-        every { services.appLifecycle } returns appLifecycle
-        Services.set(services)
 
         val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
         val openTelemetryRum = mockk<OpenTelemetryRum>()

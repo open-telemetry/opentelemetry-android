@@ -12,13 +12,17 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
-import io.opentelemetry.android.internal.services.Services.Companion.get
+import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
 /** Entry point for [AnrDetector].  */
 @AutoService(AndroidInstrumentation::class)
-class AnrInstrumentation : AndroidInstrumentation {
+class AnrInstrumentation internal constructor(
+    private val appLifecycle: () -> AppLifecycle,
+) : AndroidInstrumentation {
+    constructor() : this({ AppLifecycle.get() })
+
     private val additionalExtractors: MutableList<EventAttributesExtractor<Array<StackTraceElement>>> =
         mutableListOf()
     private var mainLooper: Looper? = null
@@ -61,7 +65,7 @@ class AnrInstrumentation : AndroidInstrumentation {
                 additionalExtractors,
                 looper,
                 activeScheduler,
-                get(context).appLifecycle,
+                appLifecycle(),
                 openTelemetryRum.openTelemetry,
             )
         detector.start()

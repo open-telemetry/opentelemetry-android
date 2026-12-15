@@ -6,6 +6,7 @@
 package io.opentelemetry.android.internal.services.visiblescreen
 
 import android.app.Activity
+import android.content.Context
 import androidx.fragment.app.Fragment
 import io.opentelemetry.android.internal.services.Service
 
@@ -32,4 +33,25 @@ interface VisibleScreenTracker : Service {
     fun fragmentResumed(fragment: Fragment)
 
     fun fragmentPaused(fragment: Fragment)
+
+    companion object {
+        private var instance: VisibleScreenTracker? = null
+
+        @JvmStatic
+        fun get(context: Context): VisibleScreenTracker =
+            synchronized(this) {
+                instance ?: VisibleScreenTrackerImpl(context).also { instance = it }
+            }
+
+        /**
+         * Closes the shared instance, if one was created, so that the next [get] creates a new one.
+         */
+        @JvmStatic
+        fun reset() {
+            synchronized(this) {
+                instance?.close()
+                instance = null
+            }
+        }
+    }
 }

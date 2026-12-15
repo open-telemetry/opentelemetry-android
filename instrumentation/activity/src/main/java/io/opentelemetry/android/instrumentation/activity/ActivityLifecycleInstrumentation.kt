@@ -15,13 +15,17 @@ import io.opentelemetry.android.instrumentation.activity.startup.AppStartupTimer
 import io.opentelemetry.android.instrumentation.common.Constants.INSTRUMENTATION_SCOPE
 import io.opentelemetry.android.instrumentation.common.DefaultScreenNameExtractor
 import io.opentelemetry.android.instrumentation.common.ScreenNameExtractor
-import io.opentelemetry.android.internal.services.Services
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.internal.services.visiblescreen.activities.DefaultingActivityLifecycleCallbacks
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.Tracer
 
 @AutoService(AndroidInstrumentation::class)
-class ActivityLifecycleInstrumentation : AndroidInstrumentation {
+class ActivityLifecycleInstrumentation internal constructor(
+    private val visibleScreenTracker: (Context) -> VisibleScreenTracker,
+) : AndroidInstrumentation {
+    constructor() : this({ VisibleScreenTracker.get(it) })
+
     private val startupTimer: AppStartupTimer by lazy { AppStartupTimer() }
     private var screenNameExtractor: ScreenNameExtractor = DefaultScreenNameExtractor
     private var tracerCustomizer: (Tracer) -> Tracer = { it }
@@ -54,7 +58,7 @@ class ActivityLifecycleInstrumentation : AndroidInstrumentation {
                 app.registerActivityLifecycleCallbacks(this)
             }
         activityLifecycle =
-            buildActivityLifecycleTracer(context, openTelemetryRum.openTelemetry).apply {
+            buildActivityLifecycleTracer(visibleScreenTracker(context), openTelemetryRum.openTelemetry).apply {
                 app.registerActivityLifecycleCallbacks(this)
             }
     }
@@ -75,10 +79,9 @@ class ActivityLifecycleInstrumentation : AndroidInstrumentation {
     }
 
     private fun buildActivityLifecycleTracer(
-        context: Context,
+        visibleScreenService: VisibleScreenTracker,
         openTelemetry: OpenTelemetry,
     ): DefaultingActivityLifecycleCallbacks {
-        val visibleScreenService = Services.get(context).visibleScreenTracker
         val delegateTracer: Tracer = openTelemetry.getTracer(INSTRUMENTATION_SCOPE)
         val tracers =
             ActivityTracerCache(
