@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.opentelemetry.diskBuffering)
     implementation(libs.opentelemetry.processors)
     implementation(libs.kotlinx.coroutines)
+    implementation(libs.androidx.lifecycle.process)
     testImplementation(project(":test-common"))
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.awaitility)

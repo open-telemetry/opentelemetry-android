@@ -18,9 +18,6 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
-import io.opentelemetry.android.internal.services.Services
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
-import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.internal.services.network.Carrier
 import io.opentelemetry.android.internal.services.network.CurrentNetwork
 import io.opentelemetry.android.internal.services.network.CurrentNetworkProvider
@@ -60,9 +57,6 @@ class NetworkChangeInstrumentationTest {
     @MockK
     lateinit var currentNetworkProvider: CurrentNetworkProvider
 
-    @MockK
-    lateinit var appLifecycle: AppLifecycle
-
     @Before
     fun setUp() {
         otelTesting = OpenTelemetryRule.create()
@@ -72,7 +66,6 @@ class NetworkChangeInstrumentationTest {
     @After
     fun tearDown() {
         NetworkProviderHolder.set(null)
-        Services.set(null)
         SemconvCompat.useLatestExperimental = true
     }
 
@@ -160,18 +153,16 @@ class NetworkChangeInstrumentationTest {
     @Test
     fun noEventsPlease() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
-        val appStateListener = slot<ApplicationStateListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        val instrumentation = NetworkChangeInstrumentation()
+        instrumentation.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
-            appLifecycle.registerListener(capture(appStateListener))
         }
         val networkListener = networkChangeListenerSlot.captured
-        val applicationListener = appStateListener.captured
 
-        applicationListener.onApplicationBackgrounded()
+        instrumentation.onApplicationBackgrounded()
 
         networkListener.onNetworkChange(
             CurrentNetwork(NetworkState.NO_NETWORK_AVAILABLE),
@@ -182,7 +173,7 @@ class NetworkChangeInstrumentationTest {
         )
         assertThat(otelTesting.logRecords).isEmpty()
 
-        applicationListener.onApplicationForegrounded()
+        instrumentation.onApplicationForegrounded()
 
         networkListener.onNetworkChange(
             CurrentNetwork(NetworkState.NO_NETWORK_AVAILABLE),
@@ -247,21 +238,18 @@ class NetworkChangeInstrumentationTest {
     @Test
     fun uninstall() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
-        val appStateListenerSlot = slot<ApplicationStateListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         val instrumentation = NetworkChangeInstrumentation()
         instrumentation.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
-            appLifecycle.registerListener(capture(appStateListenerSlot))
         }
 
         instrumentation.uninstall(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.removeNetworkChangeListener(networkChangeListenerSlot.captured)
-            appLifecycle.unregisterListener(appStateListenerSlot.captured)
         }
     }
 
@@ -274,7 +262,6 @@ class NetworkChangeInstrumentationTest {
 
         verify(exactly = 0) {
             currentNetworkProvider.removeNetworkChangeListener(any())
-            appLifecycle.unregisterListener(any())
         }
     }
 
@@ -361,9 +348,6 @@ class NetworkChangeInstrumentationTest {
 
     private fun createTestDependencies(): Pair<Application, OpenTelemetryRum> {
         val app = mockk<Application>()
-        val services = mockk<Services>()
-        every { services.appLifecycle } returns appLifecycle
-        Services.set(services)
         NetworkProviderHolder.set(currentNetworkProvider)
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns otelTesting.openTelemetry

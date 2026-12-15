@@ -6,12 +6,16 @@
 package io.opentelemetry.android
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoaderImpl
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.common.Clock.getDefault
@@ -130,6 +134,50 @@ class SdkPreconfiguredRumBuilderTest {
 
             verify { working.uninstall(any(), any()) }
             verify { sdk.shutdown() }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+        }
+    }
+
+    @Test
+    fun `installed instrumentations that listen for application state are notified until shutdown`() {
+        val processLifecycle = LifecycleRegistry.createUnsafe(mockk<LifecycleOwner>())
+        val config = mockk<OtelRumConfig>(relaxed = true)
+        val listening = mockk<AndroidInstrumentation>(relaxed = true, moreInterfaces = arrayOf(ApplicationStateListener::class))
+        val failing = mockk<AndroidInstrumentation>(relaxed = true, moreInterfaces = arrayOf(ApplicationStateListener::class))
+
+        every { config.isSuppressed(any()) } returns false
+        every { listening.name } returns "listening"
+        every { failing.name } returns "failing"
+        every { failing.install(any(), any()) } throws IllegalStateException("install failed")
+
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        try {
+            val rum =
+                SdkPreconfiguredRumBuilder(
+                    mockk<Context>(relaxed = true),
+                    mockk<OpenTelemetrySdk>(relaxed = true),
+                    SessionProvider { "session" },
+                    config,
+                    getDefault(),
+                    AndroidInstrumentationLoaderImpl(),
+                    processLifecycle,
+                ).addInstrumentation(listening)
+                    .addInstrumentation(failing)
+                    .build()
+
+            processLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            processLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+
+            verify(exactly = 1) {
+                (listening as ApplicationStateListener).onApplicationForegrounded()
+                listening.onApplicationBackgrounded()
+            }
+            verify(exactly = 0) { (failing as ApplicationStateListener).onApplicationForegrounded() }
+
+            rum.shutdown()
+
+            assertThat(processLifecycle.observerCount).isEqualTo(0)
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         }

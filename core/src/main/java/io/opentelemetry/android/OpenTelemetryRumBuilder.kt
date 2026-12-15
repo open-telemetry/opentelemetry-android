@@ -30,7 +30,6 @@ import io.opentelemetry.android.internal.processors.FilteringLogRecordProcessor
 import io.opentelemetry.android.internal.processors.GlobalAttributesLogRecordAppender
 import io.opentelemetry.android.internal.processors.ScreenAttributesLogRecordProcessor
 import io.opentelemetry.android.internal.processors.SessionIdLogRecordAppender
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.network.NetworkAttributesLogRecordAppender
 import io.opentelemetry.android.internal.services.network.NetworkAttributesSpanAppender
 import io.opentelemetry.android.internal.services.network.NetworkProviderHolder
@@ -38,6 +37,7 @@ import io.opentelemetry.android.internal.services.periodic.PeriodicTaskScheduler
 import io.opentelemetry.android.internal.services.periodic.PeriodicTaskSchedulerImpl
 import io.opentelemetry.android.internal.services.storage.CacheStorage
 import io.opentelemetry.android.internal.services.storage.CacheStorageImpl
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
@@ -448,7 +448,6 @@ class OpenTelemetryRumBuilder internal constructor(
      * @return A new [OpenTelemetryRum] instance.
      */
     fun build(): OpenTelemetryRum {
-        val services = Services.get(context)
         val cacheStorage: Lazy<CacheStorage> = lazy { cacheStorageOverride ?: CacheStorageImpl(context) }
         val periodicTaskScheduler: Lazy<PeriodicTaskScheduler> =
             lazy { periodicTaskSchedulerOverride ?: PeriodicTaskSchedulerImpl() }
@@ -459,7 +458,7 @@ class OpenTelemetryRumBuilder internal constructor(
                 InitializationEvents.set(InitializationEvents.NO_OP)
                 InitializationEvents.NO_OP
             }
-        applyConfiguration(services, initializationEvents)
+        applyConfiguration(initializationEvents)
 
         val bufferDelegatingSpanExporter = BufferDelegatingSpanExporter()
         val bufferDelegatingLogExporter = BufferDelegatingLogExporter()
@@ -516,7 +515,7 @@ class OpenTelemetryRumBuilder internal constructor(
             SdkPreconfiguredRumBuilder(context, sdk, sessionProvider, config, clock, instrumentationLoader)
                 .setShutdownHook {
                     exportScheduleEnablement?.disable()
-                    services.close()
+                    VisibleScreenTracker.reset()
                     NetworkProviderHolder.close()
                     if (cacheStorage.isInitialized()) {
                         cacheStorage.value.close()
@@ -672,10 +671,7 @@ class OpenTelemetryRumBuilder internal constructor(
     }
 
     /** Leverage the configuration to wire up various instrumentation components.  */
-    private fun applyConfiguration(
-        services: Services,
-        initializationEvents: InitializationEvents,
-    ) {
+    private fun applyConfiguration(initializationEvents: InitializationEvents) {
         if (config.shouldGenerateSdkInitializationEvents()) {
             initializationEvents.recordConfiguration(config)
         }
@@ -708,17 +704,18 @@ class OpenTelemetryRumBuilder internal constructor(
 
         // Add processors that append screen attribute(s)
         if (config.shouldIncludeScreenAttributes()) {
+            val visibleScreenTracker = VisibleScreenTracker.get(context)
             tracerProviderCustomizers.add(0) { builder, _ ->
                 builder.addSpanProcessor(
                     ScreenAttributesSpanProcessor(
-                        services.visibleScreenTracker,
+                        visibleScreenTracker,
                     ),
                 )
             }
             loggerProviderCustomizers.add(0) { builder, _ ->
                 builder.addLogRecordProcessor(
                     ScreenAttributesLogRecordProcessor(
-                        services.visibleScreenTracker,
+                        visibleScreenTracker,
                     ),
                 )
             }

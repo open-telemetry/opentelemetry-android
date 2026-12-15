@@ -14,8 +14,14 @@ import io.opentelemetry.android.agent.session.SessionManager
 internal class IncubatingOpenTelemetryRumImpl(
     private val delegate: OpenTelemetryRum,
     private val ownedSessionManager: SessionManager?,
+    private val onShutdown: () -> Unit = {},
 ) : IncubatingOpenTelemetryRum,
     OpenTelemetryRum by delegate {
+    override fun shutdown() {
+        onShutdown()
+        delegate.shutdown()
+    }
+
     override fun startNewSession(): Boolean =
         checkNotNull(ownedSessionManager) {
             "startNewSession() requires the default session provider created by the initializer."

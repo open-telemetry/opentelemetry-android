@@ -6,13 +6,13 @@
 package io.opentelemetry.android.instrumentation.anr
 
 import android.os.Looper
+import io.mockk.Called
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.verify
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
@@ -30,9 +30,6 @@ internal class AnrDetectorTest {
     @RelaxedMockK
     private lateinit var scheduler: ScheduledExecutorService
 
-    @RelaxedMockK
-    private lateinit var appLifecycle: AppLifecycle
-
     @Test
     fun shouldInstallInstrumentation() {
         every { mainLooper.thread } returns Thread()
@@ -47,7 +44,6 @@ internal class AnrDetectorTest {
                 mutableListOf(extractor),
                 mainLooper,
                 scheduler,
-                appLifecycle,
                 openTelemetry,
             )
         anrDetector.start()
@@ -61,11 +57,6 @@ internal class AnrDetectorTest {
                 TimeUnit.SECONDS,
             )
         }
-
-        // verify that an application listener was installed
-        verify(exactly = 1) {
-            appLifecycle.registerListener(any())
-        }
     }
 
     @Test
@@ -78,14 +69,14 @@ internal class AnrDetectorTest {
                 emptyList(),
                 mainLooper,
                 scheduler,
-                appLifecycle,
                 openTelemetry,
             )
         anrDetector.start()
         anrDetector.stop()
+        anrDetector.onApplicationForegrounded()
 
         verify(exactly = 1) {
-            appLifecycle.unregisterListener(any())
+            scheduler.scheduleWithFixedDelay(any(), any(), any(), any())
         }
     }
 
@@ -98,13 +89,11 @@ internal class AnrDetectorTest {
                 emptyList(),
                 mainLooper,
                 scheduler,
-                appLifecycle,
                 openTelemetry,
             )
         anrDetector.stop()
+        anrDetector.onApplicationForegrounded()
 
-        verify(exactly = 0) {
-            appLifecycle.unregisterListener(any())
-        }
+        verify { scheduler wasNot Called }
     }
 }

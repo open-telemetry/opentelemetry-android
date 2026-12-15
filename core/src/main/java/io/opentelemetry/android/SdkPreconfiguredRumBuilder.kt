@@ -8,11 +8,15 @@ package io.opentelemetry.android
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
 import io.opentelemetry.android.instrumentation.InstrumentationConfigurators
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateWatcher
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.common.Clock
@@ -24,6 +28,7 @@ class SdkPreconfiguredRumBuilder internal constructor(
     private val config: OtelRumConfig,
     private val clock: Clock,
     private val instrumentationLoader: AndroidInstrumentationLoader,
+    private val processLifecycle: Lifecycle = ProcessLifecycleOwner.get().lifecycle,
 ) {
     private var onShutdown: Runnable = Runnable {} // nop
     private val instrumentations = mutableListOf<AndroidInstrumentation>()
@@ -79,8 +84,10 @@ class SdkPreconfiguredRumBuilder internal constructor(
                 sessionProvider = sessionProvider,
                 clock = clock,
             )
+        val appStateWatcher = lazy { ApplicationStateWatcher().also(processLifecycle::addObserver) }
         openTelemetryRum.onShutdown =
             Runnable {
+                stopObservingProcessLifecycle(appStateWatcher)
                 for (instrumentation in enabledInstrumentations) {
                     try {
                         instrumentation.uninstall(context, openTelemetryRum)
@@ -109,6 +116,7 @@ class SdkPreconfiguredRumBuilder internal constructor(
             try {
                 configurator.configure(instrumentation)
                 instrumentation.install(context, openTelemetryRum)
+                (instrumentation as? ApplicationStateListener)?.let { appStateWatcher.value.registerListener(it) }
             } catch (e: Exception) {
                 Log.w(
                     RumConstants.OTEL_RUM_LOG_TAG,
@@ -119,6 +127,13 @@ class SdkPreconfiguredRumBuilder internal constructor(
         }
 
         return openTelemetryRum
+    }
+
+    private fun stopObservingProcessLifecycle(appStateWatcher: Lazy<ApplicationStateWatcher>) {
+        if (appStateWatcher.isInitialized()) {
+            processLifecycle.removeObserver(appStateWatcher.value)
+            appStateWatcher.value.close()
+        }
     }
 
     /**

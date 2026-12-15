@@ -8,6 +8,7 @@ package io.opentelemetry.android.internal.services.applifecycle
 import androidx.core.app.ComponentActivity
 import io.mockk.Called
 import io.mockk.MockKAnnotations
+import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.verify
@@ -56,6 +57,15 @@ internal class ApplicationStateWatcherTest {
             listener1.onApplicationBackgrounded()
             listener2.onApplicationBackgrounded()
         }
+    }
+
+    @Test
+    fun failingListenerDoesNotPreventOthersFromBeingNotified() {
+        every { listener1.onApplicationForegrounded() } throws IllegalStateException("boom")
+
+        underTest.onStart(activity)
+
+        verify { listener2.onApplicationForegrounded() }
     }
 
     @Test

@@ -14,7 +14,7 @@ import io.mockk.verify
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.internal.services.Services
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.trace.Span
@@ -42,13 +42,13 @@ class OpenTelemetryRumBuilderSamplingTest {
 
     @Before
     fun setup() {
-        Services.set(mockk(relaxed = true))
+        VisibleScreenTracker.set(mockk(relaxed = true))
         InitializationEvents.set(mockk(relaxed = true))
     }
 
     @After
     fun tearDown() {
-        Services.set(null)
+        VisibleScreenTracker.set(null)
         InitializationEvents.resetForTest()
         clearAllMocks()
     }
