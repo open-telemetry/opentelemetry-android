@@ -1,0 +1,26 @@
+groups:
+  - id: registry.android.vitals
+    type: attribute_group
+    stability: development
+    brief: Process CPU and memory readings on spans and log records.
+    attributes:
+      - id: process.cpu.utilization
+        type: double
+        stability: development
+        brief: The fraction of available CPU time used by this process, from 0 to 1.
+        examples: [0.25]
+      - id: process.cpu.used_time
+        type: double
+        stability: development
+        brief: User and system CPU time used by the process during the window, in seconds.
+        examples: [2.0]
+      - id: process.cpu.available_time
+        type: double
+        stability: development
+        brief: Window duration in seconds times the number of processors available at its end.
+        examples: [8.0]
+      - id: process.memory.usage
+        type: int
+        stability: development
+        brief: The resident set size of the process in bytes.
+        examples: [52428800]

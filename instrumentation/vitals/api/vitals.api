@@ -1,0 +1,9 @@
+public final class io/opentelemetry/android/instrumentation/vitals/VitalsInstrumentation : io/opentelemetry/android/instrumentation/AndroidInstrumentation {
+	public fun <init> ()V
+	public final fun createLogRecordProcessor ()Lio/opentelemetry/sdk/logs/LogRecordProcessor;
+	public final fun createSpanProcessor ()Lio/opentelemetry/sdk/trace/SpanProcessor;
+	public fun getName ()Ljava/lang/String;
+	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+}
+

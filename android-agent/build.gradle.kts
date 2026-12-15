@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":instrumentation:startup"))
     implementation(project(":instrumentation:sessions"))
     implementation(project(":instrumentation:screen-orientation"))
+    implementation(project(":instrumentation:vitals"))
 
     testImplementation(libs.opentelemetry.semconv.kotlin)
     testImplementation(libs.robolectric)

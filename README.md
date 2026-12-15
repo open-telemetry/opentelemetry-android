@@ -207,6 +207,7 @@ The following instrumentation modules are bundled with the Android Agent:
 * [Startup](./instrumentation/startup)
 * [Sessions](./instrumentation/sessions)
 * [Screen orientation](./instrumentation/screen-orientation)
+* [App CPU and memory](./instrumentation/vitals) (off by default)
 
 There are also other
 [additional instrumentation modules](https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation)

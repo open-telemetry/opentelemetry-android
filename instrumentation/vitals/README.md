@@ -1,0 +1,56 @@
+# App CPU and memory
+
+This incubating instrumentation adds process CPU and resident memory readings to spans and logs.
+It is off by default. To enable it in the Android agent, opt in to `Incubating` and configure
+the readings in the initializer.
+
+```kotlin
+OpenTelemetryRumInitializer.initialize(context) {
+    instrumentations {
+        vitals {
+            enabled(true) // stamps spans and logs
+        }
+    }
+}
+```
+
+### Manual setup without the Android agent
+
+Adding the module alone leaves stamping off. With an `OpenTelemetryRumBuilder`, register both
+processors before calling `build()`. Use one instance so they share readings and the SDK
+can stop the background worker on shutdown.
+
+```kotlin
+val vitals = VitalsInstrumentation()
+builder.addInstrumentation(vitals)
+    .registerTracerProviderCustomizer { traces, _ ->
+        traces.addSpanProcessor(vitals.createSpanProcessor())
+    }
+    .registerLoggerProviderCustomizer { logs, _ ->
+        logs.addLogRecordProcessorFirst(vitals.createLogRecordProcessor())
+    }
+```
+
+## Readings
+
+| Attribute | Meaning |
+| --- | --- |
+| `process.cpu.utilization` | Used time divided by available time, from 0 to 1 |
+| `process.cpu.used_time` | Process user and system CPU seconds in the window, from `Process.getElapsedCpuTime()` |
+| `process.cpu.available_time` | Elapsed seconds including sleep, times `Runtime.availableProcessors()` at the window end |
+| `process.memory.usage` | Resident set size in bytes, from `VmRSS` in `/proc/self/status` |
+
+These [development conventions](../../semconv/model/android/vitals.yaml) describe the whole
+process. One busy core out of eight gives a utilization of 0.125. Scheduling, throttling and time
+spent waiting for Binder can all affect this value. It cannot tell how much CPU a span used.
+
+### Stamping
+
+A span gets the latest readings at start and a log at emission. Readings are reused for one
+second. CPU covers the time since the previous sample and is omitted during the first second
+and after gaps over a minute. The main thread uses a cached memory reading up to a minute old
+and requests a refresh in the background. Other threads read memory at most once per second.
+
+Native crash reports replayed on the next launch skip stamping because they describe an earlier process.
+Missing readings are omitted. Existing attributes are preserved. If any CPU attribute is
+already present, the processor skips the whole CPU group to keep the measurement consistent.

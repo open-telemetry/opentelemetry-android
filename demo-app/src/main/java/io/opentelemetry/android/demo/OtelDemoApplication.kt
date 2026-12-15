@@ -49,6 +49,9 @@ class OtelDemoApplication : Application() {
                         screenOrientation {
                             enabled(false)
                         }
+                        vitals {
+                            enabled(true)
+                        }
                     }
                 },
             )

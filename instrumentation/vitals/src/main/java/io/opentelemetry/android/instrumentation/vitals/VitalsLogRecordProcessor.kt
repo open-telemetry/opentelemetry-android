@@ -1,0 +1,26 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.android.instrumentation.vitals
+
+import io.opentelemetry.context.Context
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.logs.ReadWriteLogRecord
+
+private const val NATIVE_CRASH_SCOPE = "io.opentelemetry.native-crash"
+
+internal class VitalsLogRecordProcessor(
+    private val manager: VitalsManager,
+) : LogRecordProcessor {
+    override fun onEmit(
+        context: Context,
+        logRecord: ReadWriteLogRecord,
+    ) {
+        // Native crashes are replayed on the next launch, in a different process.
+        if (logRecord.instrumentationScopeInfo.name == NATIVE_CRASH_SCOPE) return
+        val attributes = manager.attributes { logRecord.getAttribute(it) != null }
+        if (!attributes.isEmpty) logRecord.setAllAttributes(attributes)
+    }
+}

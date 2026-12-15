@@ -39,6 +39,9 @@ class InstrumentationConfiguration internal constructor(
 
     internal val httpTelemetry = HttpTelemetryConfiguration()
 
+    @Incubating
+    internal val vitals = VitalsConfiguration(config)
+
     /**
      * Configures activity lifecycle instrumentation.
      */
@@ -94,6 +97,14 @@ class InstrumentationConfiguration internal constructor(
     @Incubating
     fun httpTelemetry(configure: HttpTelemetryConfiguration.() -> Unit) {
         httpTelemetry.configure()
+    }
+
+    /**
+     * Configures app CPU and memory readings.
+     */
+    @Incubating
+    fun vitals(configure: VitalsConfiguration.() -> Unit) {
+        vitals.configure()
     }
 
     /**
