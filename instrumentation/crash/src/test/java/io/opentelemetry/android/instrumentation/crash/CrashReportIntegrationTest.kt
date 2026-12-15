@@ -25,7 +25,6 @@ import io.opentelemetry.context.Context
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.ThreadAttributes
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
@@ -54,7 +53,7 @@ internal class CrashReportIntegrationTest {
         openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns rule.openTelemetry
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
         instrumentation = CrashReporterInstrumentation()
     }
@@ -379,7 +378,7 @@ internal class CrashReportIntegrationTest {
         val rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns rule.openTelemetry
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
         instrumentation.install(context, rum)
         val handler = checkNotNull(Thread.getDefaultUncaughtExceptionHandler())

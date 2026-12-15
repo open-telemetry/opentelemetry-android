@@ -25,7 +25,6 @@ import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.SessionAttributes.SESSION_ID
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -499,7 +498,7 @@ class NativeCrashReplayFailureTest {
             store,
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns otelTesting.openTelemetry
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             },
         )
 
