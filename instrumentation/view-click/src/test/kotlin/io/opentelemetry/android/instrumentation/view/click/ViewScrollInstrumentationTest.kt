@@ -9,6 +9,7 @@ package io.opentelemetry.android.instrumentation.view.click
 
 import android.app.Activity
 import android.app.Application
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -24,6 +25,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_BUTTON_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_DISTANCE_X_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_DISTANCE_Y_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_TYPE_KEY
@@ -201,8 +203,7 @@ class ViewScrollInstrumentationTest {
         assertThat(events).hasSize(0)
     }
 
-    @Test
-    fun capture_view_fling() {
+    private fun dispatchFling(scrollSequence: Array<MotionEvent>): View {
         val openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
@@ -227,11 +228,7 @@ class ViewScrollInstrumentationTest {
         val wrapperCapturingSlot = slot<WindowCallbackWrapper>()
         every { window.callback = any() } returns Unit
 
-        val distance = 20
-        val time = 100L
-        val scrollSequence = getScrollSequence(250f, 50f, 90.0, distance, timeMillis = time, letGo = true)
         val motionEvent = scrollSequence[0]
-        val newPositionEvent = scrollSequence[1]
 
         val mockView = mockView<View>(10012, motionEvent)
         every { window.decorView } returns mockView
@@ -245,6 +242,32 @@ class ViewScrollInstrumentationTest {
         wrapperCapturingSlot.captured.dispatchTouchEvent(scrollSequence[0])
         wrapperCapturingSlot.captured.dispatchTouchEvent(scrollSequence[1])
         wrapperCapturingSlot.captured.dispatchTouchEvent(scrollSequence[2])
+        return mockView
+    }
+
+    @Test
+    fun capture_mouse_button_on_scroll_and_fling() {
+        dispatchFling(getScrollSequence(250f, 50f, 90.0, 20, MotionEvent.TOOL_TYPE_MOUSE, MotionEvent.BUTTON_PRIMARY, letGo = true))
+
+        val events = openTelemetryRule.logRecords
+        assertThat(events.map { it.eventName }).containsExactly(
+            APP_SCREEN_SCROLL_EVENT_NAME,
+            APP_WIDGET_SCROLL_EVENT_NAME,
+            APP_SCREEN_FLING_EVENT_NAME,
+            APP_WIDGET_FLING_EVENT_NAME,
+        )
+        assertThat(events).allSatisfy { event ->
+            assertThat(event.attributes[HW_POINTER_BUTTON_KEY]).isEqualTo("primary")
+        }
+    }
+
+    @Test
+    fun capture_view_fling() {
+        val distance = 20
+        val time = 100L
+        val scrollSequence = getScrollSequence(250f, 50f, 90.0, distance, timeMillis = time, letGo = true)
+        val newPositionEvent = scrollSequence[1]
+        val mockView = dispatchFling(scrollSequence)
 
         val events = openTelemetryRule.logRecords
         assertThat(events).hasSize(4)
