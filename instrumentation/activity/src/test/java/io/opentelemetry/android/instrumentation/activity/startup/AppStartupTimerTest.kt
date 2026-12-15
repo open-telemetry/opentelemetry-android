@@ -7,7 +7,6 @@ package io.opentelemetry.android.instrumentation.activity.startup
 
 import io.opentelemetry.android.semconv.StartAttributes.START_TYPE_KEY
 import io.opentelemetry.api.trace.Tracer
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -32,7 +31,7 @@ internal class AppStartupTimerTest {
     @Test
     fun start_end() {
         val appStartupTimer = AppStartupTimer()
-        val startSpan = appStartupTimer.start(tracer, Clock.getDefault())
+        val startSpan = appStartupTimer.start(tracer, TestAndroidClock)
         assertNotNull(startSpan)
         appStartupTimer.end()
 
@@ -50,7 +49,7 @@ internal class AppStartupTimerTest {
     @Test
     fun multi_end() {
         val appStartupTimer = AppStartupTimer()
-        appStartupTimer.start(tracer, Clock.getDefault())
+        appStartupTimer.start(tracer, TestAndroidClock)
         appStartupTimer.end()
         appStartupTimer.end()
 
@@ -60,7 +59,7 @@ internal class AppStartupTimerTest {
     @Test
     fun multi_start() {
         val appStartupTimer = AppStartupTimer()
-        val clock = Clock.getDefault()
+        val clock = TestAndroidClock
         appStartupTimer.start(tracer, clock)
         assertSame(appStartupTimer.start(tracer, clock), appStartupTimer.start(tracer, clock))
 

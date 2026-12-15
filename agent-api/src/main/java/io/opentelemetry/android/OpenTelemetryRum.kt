@@ -28,7 +28,18 @@ interface OpenTelemetryRum {
     /**
      * Get the [Clock] used by this instance for time-related operations.
      */
+    @Deprecated(
+        message = "Use androidClock instead, which does not expose OpenTelemetry Java SDK types.",
+        replaceWith = ReplaceWith("androidClock"),
+    )
     val clock: Clock
+
+    /**
+     * Get the [AndroidClock] used by this instance for time-related operations.
+     */
+    @Suppress("DEPRECATION")
+    val androidClock: AndroidClock
+        get() = SdkClockAdapter(clock)
 
     /**
      * Emits an event with the specified name, body, and attributes.
