@@ -6,21 +6,20 @@
 package io.opentelemetry.android.agent
 
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.verify
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.SessionIdRatioBasedSampler
-import io.opentelemetry.android.agent.session.SessionIdTimeoutHandler
 import io.opentelemetry.android.agent.session.SessionStorage
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.internal.services.Services
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
@@ -30,8 +29,6 @@ import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.samplers.Sampler
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -46,36 +43,9 @@ import kotlin.time.Duration.Companion.hours
 @OptIn(Incubating::class)
 @RunWith(AndroidJUnit4::class)
 class OpenTelemetryRumInitializerTest {
-    private lateinit var appLifecycle: AppLifecycle
-
-    @Before
-    fun setUp() {
-        appLifecycle = mockk(relaxed = true)
-        createAndSetServiceManager()
-    }
-
-    @After
-    fun tearDown() {
-        Services.set(null)
-    }
-
-    @Test
-    fun `Verify timeoutHandler initialization 2`() {
-        val rum =
-            OpenTelemetryRumInitializer.initialize(
-                context = RuntimeEnvironment.getApplication(),
-                configuration = {
-                    httpExport {
-                        baseUrl = "http://127.0.0.1:4318"
-                    }
-                },
-            )
-        rum.shutdown()
-
-        verify {
-            appLifecycle.registerListener(any<SessionIdTimeoutHandler>())
-        }
-    }
+    private val lifecycleOwner = mockk<LifecycleOwner>()
+    private val processLifecycle =
+        LifecycleRegistry.createUnsafe(lifecycleOwner).apply { currentState = Lifecycle.State.STARTED }
 
     @Test
     fun `Verify session observers are applied`() {
@@ -294,41 +264,38 @@ class OpenTelemetryRumInitializerTest {
     @Test
     @LooperMode(LooperMode.Mode.PAUSED)
     fun `default clock includes deep sleep in background inactivity`() {
-        val listener = slot<SessionIdTimeoutHandler>()
-        every { appLifecycle.registerListener(capture(listener)) } just Runs
         val rum =
-            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), processLifecycle) {
                 diskBuffering { enabled(false) }
                 httpExport { baseUrl = "http://127.0.0.1:4318" }
             }
         try {
             val first = rum.sessionProvider.getSessionId()
-            listener.captured.onApplicationBackgrounded()
+            processLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
             val uptime = SystemClock.uptimeMillis()
             ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(14))
             assertThat(rum.sessionProvider.getSessionId()).isEqualTo(first)
             ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(1))
             assertThat(SystemClock.uptimeMillis()).isEqualTo(uptime)
-            listener.captured.onApplicationForegrounded()
+            processLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
             val next = rum.sessionProvider.getSessionId()
             assertThat(next).isNotEqualTo(first)
             assertThat(rum.sessionProvider.getSessionId()).isEqualTo(next)
         } finally {
             rum.shutdown()
         }
+        assertThat(processLifecycle.observerCount).isEqualTo(0)
     }
 
     @Test
     fun `span and log attribution with custom storage do not extend background inactivity`() {
-        val listener = slot<SessionIdTimeoutHandler>()
-        every { appLifecycle.registerListener(capture(listener)) } just Runs
         val clock = TestClock.create()
         val storage = mockk<SessionStorage>()
         val saved = Collections.synchronizedList(mutableListOf<Session>())
         every { storage.getPreviousSession() } returns null
         every { storage.save(capture(saved)) } returns Unit
         val rum =
-            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), processLifecycle) {
                 this.clock = clock
                 session { storage(storage) }
                 diskBuffering { enabled(false) }
@@ -336,7 +303,7 @@ class OpenTelemetryRumInitializerTest {
             }
         try {
             val first = rum.sessionProvider.getSessionId()
-            listener.captured.onApplicationBackgrounded()
+            processLifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
             repeat(2) {
                 clock.advance(7, MINUTES)
                 val span =
@@ -396,20 +363,10 @@ class OpenTelemetryRumInitializerTest {
             assertThat(saved.map { it.id }).containsExactly(first, second)
             verify { observer.onSessionStarted(match { it.id == first }, match { it.id == "previous-launch" && it.startTimestamp == 12L }) }
             verify { observer.onSessionStarted(match { it.id == second }, match { it.id == first }) }
-            verify { appLifecycle.registerListener(any<SessionIdTimeoutHandler>()) }
             verify(exactly = 0) { storage.get() }
             verify(exactly = 1) { storage.getPreviousSession() }
         } finally {
             rum.shutdown()
         }
-    }
-
-    private fun createAndSetServiceManager(): Services {
-        val services = mockk<Services>()
-        every { services.appLifecycle }.returns(appLifecycle)
-        every { services.visibleScreenTracker }.returns(mockk(relaxed = true))
-        every { services.close() } just Runs
-        Services.set(services)
-        return services
     }
 }

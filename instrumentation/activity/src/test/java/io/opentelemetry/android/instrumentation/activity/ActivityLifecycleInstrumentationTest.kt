@@ -12,7 +12,6 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.activity.startup.TestAndroidClock
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 import io.opentelemetry.android.semconv.StartAttributes.START_TYPE_KEY
 import io.opentelemetry.android.session.SessionProvider
@@ -33,22 +32,19 @@ class ActivityLifecycleInstrumentationTest {
     private lateinit var application: Application
     private lateinit var openTelemetry: OpenTelemetrySdk
     private lateinit var sessionProvider: SessionProvider
-    private lateinit var services: Services
 
     @Before
     fun setUp() {
         application = RuntimeEnvironment.getApplication()
         openTelemetry = mockk()
         activityLifecycleInstrumentation = ActivityLifecycleInstrumentation()
-        services = mockk()
         sessionProvider = mockk()
-        every { services.visibleScreenTracker }.returns(mockk<VisibleScreenTracker>())
-        Services.set(services)
+        VisibleScreenTracker.set(mockk())
     }
 
     @After
     fun tearDown() {
-        Services.set(null)
+        VisibleScreenTracker.set(null)
     }
 
     @Test

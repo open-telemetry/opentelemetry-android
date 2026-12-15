@@ -64,7 +64,6 @@ dependencies {
     implementation(project(":common"))
     implementation(project(":semconv"))
     implementation(project(":services"))
-    implementation(project(":visible-screen"))
     implementation(project(":services-network"))
     implementation(project(":session"))
 

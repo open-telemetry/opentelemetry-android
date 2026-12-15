@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":instrumentation:common-api"))
     implementation(libs.opentelemetry.exporter.otlp)
     implementation(libs.opentelemetry.processors)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.opentelemetry.semconv.kotlin)
 
     // Default instrumentations:

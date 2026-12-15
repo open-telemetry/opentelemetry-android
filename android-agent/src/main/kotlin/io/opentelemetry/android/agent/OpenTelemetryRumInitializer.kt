@@ -7,6 +7,8 @@ package io.opentelemetry.android.agent
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.OpenTelemetryRumBuilder
@@ -18,6 +20,7 @@ import io.opentelemetry.android.agent.session.SessionManager
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.export.FilteringSpanExporter
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateWatcher
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.contrib.interceptor.InterceptableLogRecordExporter
@@ -38,10 +41,16 @@ object OpenTelemetryRumInitializer {
      * should behave.
      */
     @JvmStatic
-    @Suppress("CyclomaticComplexMethod") // Detekt counts the exporter DSL's with call toward the complexity limit.
     fun initialize(
         context: Context,
         configuration: (OpenTelemetryConfiguration.() -> Unit) = {},
+    ): OpenTelemetryRum = initialize(context, ProcessLifecycleOwner.get().lifecycle, configuration)
+
+    @Suppress("CyclomaticComplexMethod") // Detekt counts the exporter DSL's with call toward the complexity limit.
+    internal fun initialize(
+        context: Context,
+        processLifecycle: Lifecycle,
+        configuration: (OpenTelemetryConfiguration.() -> Unit),
     ): OpenTelemetryRum {
         // ensure we're using the Application Context to prevent potential leaks.
         // if context.applicationContext is null (e.g. called from within attachBaseContext),
@@ -54,6 +63,8 @@ object OpenTelemetryRumInitializer {
 
         val rumConfig = OtelRumConfig()
         var manager: SessionManager? = null
+        val appStateWatcher = ApplicationStateWatcher()
+        processLifecycle.addObserver(appStateWatcher)
         return RumBuilder
             .builder(ctx, rumConfig)
             .apply {
@@ -62,7 +73,7 @@ object OpenTelemetryRumInitializer {
                 cfg.diskBufferingConfig.applyToRumConfig()
 
                 val sessionProvider =
-                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(this, cfg).also { manager = it }
+                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(appStateWatcher, cfg).also { manager = it }
                 setSessionProvider(sessionProvider)
                 setResource(cfg.resourceProvider(ctx))
                 setClock(cfg.clock)
@@ -75,7 +86,12 @@ object OpenTelemetryRumInitializer {
 
                 configureExporters(this, cfg, rumConfig, sessionProvider, exportConfiguration)
             }.build()
-            .let { IncubatingOpenTelemetryRumImpl(it, manager) }
+            .let { rum ->
+                IncubatingOpenTelemetryRumImpl(rum, manager) {
+                    processLifecycle.removeObserver(appStateWatcher)
+                    appStateWatcher.close()
+                }
+            }
     }
 
     private fun configureExporters(
@@ -144,7 +160,7 @@ object OpenTelemetryRumInitializer {
         ).also(configuration)
 
     private fun createSessionProvider(
-        builder: OpenTelemetryRumBuilder,
+        appStateWatcher: ApplicationStateWatcher,
         cfg: OpenTelemetryConfiguration,
     ): SessionManager {
         val sessionConfig =
@@ -154,7 +170,7 @@ object OpenTelemetryRumInitializer {
             )
         val clock = cfg.clock
         val timeoutHandler = SessionIdTimeoutHandler(sessionConfig, clock)
-        builder.addAppLifecycleListener(timeoutHandler)
+        appStateWatcher.registerListener(timeoutHandler)
         val sessionManager = SessionManager.create(timeoutHandler, sessionConfig, clock, cfg.sessionConfig.sessionStorage)
         cfg.sessionConfig.getObservers().forEach { sessionManager.addObserver(it) }
         return sessionManager

@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.internal.services.network.CurrentNetwork
 import io.opentelemetry.android.internal.services.network.NetworkProviderHolder
 import io.opentelemetry.api.common.AttributesBuilder
@@ -21,7 +22,9 @@ fun interface NetworkAttributesExtractor : (AttributesBuilder, CurrentNetwork) -
 
 /** Generates telemetry for when the network status changes.  */
 @AutoService(AndroidInstrumentation::class)
-class NetworkChangeInstrumentation : AndroidInstrumentation {
+class NetworkChangeInstrumentation :
+    AndroidInstrumentation,
+    ApplicationStateListener {
     @VisibleForTesting
     internal val additionalAttributeExtractors: MutableList<NetworkAttributesExtractor> = ArrayList()
 
@@ -55,11 +58,11 @@ class NetworkChangeInstrumentation : AndroidInstrumentation {
         networkApplicationListener = null
     }
 
-    override fun onForeground() {
+    override fun onApplicationForegrounded() {
         networkApplicationListener?.onApplicationForegrounded()
     }
 
-    override fun onBackground() {
+    override fun onApplicationBackgrounded() {
         networkApplicationListener?.onApplicationBackgrounded()
     }
 }

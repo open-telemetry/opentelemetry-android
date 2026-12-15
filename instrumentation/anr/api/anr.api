@@ -1,10 +1,10 @@
-public final class io/opentelemetry/android/instrumentation/anr/AnrInstrumentation : io/opentelemetry/android/instrumentation/AndroidInstrumentation {
+public final class io/opentelemetry/android/instrumentation/anr/AnrInstrumentation : io/opentelemetry/android/instrumentation/AndroidInstrumentation, io/opentelemetry/android/internal/services/applifecycle/ApplicationStateListener {
 	public fun <init> ()V
 	public final fun addAttributesExtractor (Lio/opentelemetry/android/instrumentation/common/EventAttributesExtractor;)Lio/opentelemetry/android/instrumentation/anr/AnrInstrumentation;
 	public fun getName ()Ljava/lang/String;
 	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
-	public fun onBackground ()V
-	public fun onForeground ()V
+	public fun onApplicationBackgrounded ()V
+	public fun onApplicationForegrounded ()V
 	public final fun setMainLooper (Landroid/os/Looper;)Lio/opentelemetry/android/instrumentation/anr/AnrInstrumentation;
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 }

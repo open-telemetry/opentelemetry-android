@@ -7,17 +7,14 @@ package io.opentelemetry.android.instrumentation.anr
 
 import android.app.Application
 import android.os.Looper
+import io.mockk.Called
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
-import io.opentelemetry.android.internal.services.Services
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
-import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import org.assertj.core.api.Assertions.assertThat
@@ -25,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 
 @ExtendWith(MockKExtension::class)
 internal class AnrInstrumentationTest {
@@ -34,31 +32,25 @@ internal class AnrInstrumentationTest {
     @RelaxedMockK
     private lateinit var scheduler: ScheduledExecutorService
 
-    @RelaxedMockK
-    private lateinit var appLifecycle: AppLifecycle
-
     @BeforeEach
     fun setUp() {
         every { mainLooper.thread } returns Thread()
     }
 
     @Test
-    fun shouldInstallAndUninstallCleanly() {
+    fun shouldToggleDetectionWithApplicationState() {
         val (context, openTelemetryRum) = createTestDependencies()
         val instrumentation = createInstrumentation()
-
-        val listenerSlot = slot<ApplicationStateListener>()
-
+        val future = mockk<ScheduledFuture<*>>(relaxed = true)
+        every { scheduler.scheduleWithFixedDelay(any(), any(), any(), any()) } returns future
         instrumentation.install(context, openTelemetryRum)
 
-        verify(exactly = 1) {
-            appLifecycle.registerListener(capture(listenerSlot))
-        }
+        instrumentation.onApplicationBackgrounded()
+        verify(exactly = 1) { future.cancel(true) }
 
-        instrumentation.uninstall(context, openTelemetryRum)
-
-        verify(exactly = 1) {
-            appLifecycle.unregisterListener(listenerSlot.captured)
+        instrumentation.onApplicationForegrounded()
+        verify(exactly = 2) {
+            scheduler.scheduleWithFixedDelay(any(), any(), any(), any())
         }
     }
 
@@ -69,9 +61,7 @@ internal class AnrInstrumentationTest {
 
         instrumentation.uninstall(context, openTelemetryRum)
 
-        verify(exactly = 0) {
-            appLifecycle.unregisterListener(any())
-        }
+        verify { scheduler wasNot Called }
     }
 
     @Test
@@ -118,7 +108,7 @@ internal class AnrInstrumentationTest {
         instrumentation.install(context, openTelemetryRum)
 
         verify(exactly = 1) {
-            appLifecycle.registerListener(any())
+            scheduler.scheduleWithFixedDelay(any(), any(), any(), any())
         }
     }
 
@@ -145,8 +135,8 @@ internal class AnrInstrumentationTest {
         instrumentation.install(context, openTelemetryRum)
 
         assertThat(schedulers).hasSize(2)
-        verify(exactly = 2) {
-            appLifecycle.registerListener(any())
+        verify(exactly = 1) {
+            schedulers[1].scheduleWithFixedDelay(any(), any(), any(), any())
         }
     }
 
@@ -154,12 +144,8 @@ internal class AnrInstrumentationTest {
     fun shouldNotScheduleForegroundCallbackArrivingAfterUninstall() {
         val (context, openTelemetryRum) = createTestDependencies()
         val instrumentation = createInstrumentation()
-        val listenerSlot = slot<ApplicationStateListener>()
 
         instrumentation.install(context, openTelemetryRum)
-        verify(exactly = 1) {
-            appLifecycle.registerListener(capture(listenerSlot))
-        }
         // install() invokes listener.onApplicationForegrounded() which schedules once
         verify(exactly = 1) {
             scheduler.scheduleWithFixedDelay(any(), any(), any(), any())
@@ -169,7 +155,7 @@ internal class AnrInstrumentationTest {
         verify(exactly = 1) { scheduler.shutdownNow() }
 
         // Simulate concurrent dispatch from CopyOnWriteArrayList snapshot in ApplicationStateWatcher
-        listenerSlot.captured.onApplicationForegrounded()
+        instrumentation.onApplicationForegrounded()
 
         // Count must still be 1 (not scheduled again after uninstall)
         verify(exactly = 1) {
@@ -186,9 +172,6 @@ internal class AnrInstrumentationTest {
 
     private fun createTestDependencies(): Pair<Application, OpenTelemetryRum> {
         val app = mockk<Application>()
-        val services = mockk<Services>()
-        every { services.appLifecycle } returns appLifecycle
-        Services.set(services)
 
         val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
         val openTelemetryRum = mockk<OpenTelemetryRum>()

@@ -8,6 +8,7 @@ package io.opentelemetry.android
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.config.OtelRumConfig
@@ -27,7 +28,7 @@ class SdkPreconfiguredRumBuilder internal constructor(
     private val config: OtelRumConfig,
     private val clock: Clock,
     private val instrumentationLoader: AndroidInstrumentationLoader,
-    private val appLifecycleListeners: List<ApplicationStateListener> = emptyList(),
+    private val processLifecycle: Lifecycle = ProcessLifecycleOwner.get().lifecycle,
 ) {
     private var onShutdown: Runnable = Runnable {} // nop
     private val instrumentations = mutableListOf<AndroidInstrumentation>()
@@ -83,11 +84,10 @@ class SdkPreconfiguredRumBuilder internal constructor(
                 sessionProvider = sessionProvider,
                 clock = clock,
             )
-        val appLifecycle = ApplicationStateWatcher()
-        (appLifecycleListeners + enabledInstrumentations.map { it.asAppLifecycleListener() }).forEach(appLifecycle::registerListener)
+        val appStateWatcher = lazy { ApplicationStateWatcher().also(processLifecycle::addObserver) }
         openTelemetryRum.onShutdown =
             Runnable {
-                ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycle)
+                stopObservingProcessLifecycle(appStateWatcher)
                 for (instrumentation in enabledInstrumentations) {
                     try {
                         instrumentation.uninstall(context, openTelemetryRum)
@@ -116,6 +116,7 @@ class SdkPreconfiguredRumBuilder internal constructor(
             try {
                 configurator.configure(instrumentation)
                 instrumentation.install(context, openTelemetryRum)
+                (instrumentation as? ApplicationStateListener)?.let { appStateWatcher.value.registerListener(it) }
             } catch (e: Exception) {
                 Log.w(
                     RumConstants.OTEL_RUM_LOG_TAG,
@@ -124,17 +125,16 @@ class SdkPreconfiguredRumBuilder internal constructor(
                 )
             }
         }
-        ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycle)
 
         return openTelemetryRum
     }
 
-    private fun AndroidInstrumentation.asAppLifecycleListener() =
-        object : ApplicationStateListener {
-            override fun onApplicationForegrounded() = this@asAppLifecycleListener.onForeground()
-
-            override fun onApplicationBackgrounded() = this@asAppLifecycleListener.onBackground()
+    private fun stopObservingProcessLifecycle(appStateWatcher: Lazy<ApplicationStateWatcher>) {
+        if (appStateWatcher.isInitialized()) {
+            processLifecycle.removeObserver(appStateWatcher.value)
+            appStateWatcher.value.close()
         }
+    }
 
     /**
      * Enabled means non-suppressed. This method returns all non-suppressed instrumentations, and may

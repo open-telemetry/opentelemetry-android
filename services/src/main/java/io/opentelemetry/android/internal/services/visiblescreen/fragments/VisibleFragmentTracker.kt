@@ -7,10 +7,10 @@ package io.opentelemetry.android.internal.services.visiblescreen.fragments
 
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTrackerImpl
+import io.opentelemetry.android.internal.services.visiblescreen.VisibleScreenTracker
 
-internal class VisibleFragmentTracker(
-    private val visibleScreenTracker: VisibleScreenTrackerImpl,
+class VisibleFragmentTracker(
+    private val visibleScreenTracker: VisibleScreenTracker,
 ) : FragmentManager.FragmentLifecycleCallbacks() {
     override fun onFragmentResumed(
         fm: FragmentManager,
