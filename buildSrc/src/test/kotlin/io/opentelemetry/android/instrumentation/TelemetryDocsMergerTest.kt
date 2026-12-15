@@ -70,6 +70,14 @@ class TelemetryDocsMergerTest {
     }
 
     @Test
+    fun `leaves a span unidentified when its only local candidate requires a missing attribute`() {
+        val local = group("span", "local", listOf("method", "url"), required = setOf("method"), local = true)
+        val output = merge(listOf(local), listOf(signal("span", "request", listOf("url"))))
+
+        assertThat(output).containsSubsequence("type: span", "registry_id: \"unidentified\"", "name: \"url\"")
+    }
+
+    @Test
     fun `marks tied unmatched missing-required and zero-overlap spans unidentified`() {
         val groups =
             listOf(
