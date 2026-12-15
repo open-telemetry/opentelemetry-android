@@ -143,12 +143,13 @@ private fun initOTel(context: Context): OpenTelemetryRum? =
     }.getOrNull()
 ```
 
-This call will return an `OpenTelemetryRum` instance. You can then use the Agent APIs, and additionally
-retrieve the opentelemetry-kotlin and opentelemetry-java APIs for more fine-grained control:
+The example stores the result in a nullable `otelRum` property, so use safe calls when accessing
+the Java and Kotlin APIs. The [Kotlin extensions example](./agent-api-ktx/README.md#usage) shows
+the import and experimental opt-in required for `openTelemetryKotlin`.
 
 ```kotlin
-val otelJavaApi = otelRum.openTelemetry
-val otelKotlinApi = otelRum.openTelemetryKotlin
+val otelJavaApi = otelRum?.openTelemetry
+val otelKotlinApi = otelRum?.openTelemetryKotlin
 ```
 
 ### gRPC export
