@@ -157,6 +157,18 @@ internal class WebsocketListenerWrapperTest {
     }
 
     @Test
+    fun onClosingDelegatesWithoutEmittingACloseEvent() {
+        val code = 1001
+        val reason = "going away"
+        every { delegateListener.onClosing(webSocket, code, reason) } returns Unit
+
+        wrapper.onClosing(webSocket, code, reason)
+
+        verify(exactly = 1) { delegateListener.onClosing(webSocket, code, reason) }
+        assertThat(otelTesting.logRecords).isEmpty()
+    }
+
+    @Test
     fun testOnClosedEvent() {
         val code = 1000
         val reason = "normal"

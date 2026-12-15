@@ -10,6 +10,7 @@ public final class io/opentelemetry/instrumentation/library/okhttp/websocket/int
 	public fun <init> (Lokhttp3/WebSocketListener;)V
 	public static final fun configure (Lio/opentelemetry/api/OpenTelemetry;)V
 	public fun onClosed (Lokhttp3/WebSocket;ILjava/lang/String;)V
+	public fun onClosing (Lokhttp3/WebSocket;ILjava/lang/String;)V
 	public fun onFailure (Lokhttp3/WebSocket;Ljava/lang/Throwable;Lokhttp3/Response;)V
 	public fun onMessage (Lokhttp3/WebSocket;Ljava/lang/String;)V
 	public fun onMessage (Lokhttp3/WebSocket;Lokio/ByteString;)V
