@@ -286,8 +286,9 @@ class SessionSamplingPipelineTest {
             DiskBufferingConfig(
                 enabled = directory != null,
                 signalsBufferDir = directory,
-                maxFileAgeForWriteMillis = 1,
-                minFileAgeForReadMillis = 2,
+                // Allow file creation and serialization to finish before the write window expires.
+                maxFileAgeForWriteMillis = 100,
+                minFileAgeForReadMillis = 200,
             ),
         )
         return OpenTelemetryRumBuilder(RuntimeEnvironment.getApplication(), config)

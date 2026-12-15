@@ -10,10 +10,18 @@
   with Kotlin API and language version 2.2 and depend on `kotlin-stdlib` 2.2.0. The
   `coroutines-library` minimum stays at 2.3. See [UPGRADING.md](UPGRADING.md).
 
+### 📈 Enhancements
+
+- Add `grpcExport {}` to configure OTLP export over gRPC for traces, logs, and metrics, with
+  per-signal endpoints, dynamic headers, compression, and TLS. HTTP remains the default.
+  ([#1507](https://github.com/open-telemetry/opentelemetry-android/issues/1507))
+
 ### 🛠️ Bug fixes
 
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
+- Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
+  crash session.
 
 ## Version 1.9.0 (2026-11-19)
 

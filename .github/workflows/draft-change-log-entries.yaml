@@ -2,6 +2,10 @@ name: Draft CHANGELOG entries for a release
 
 on:
   workflow_dispatch:
+    inputs:
+      previous-release-tag:
+        description: Previous release tag to compare against (for example, v1.8.1)
+        type: string
 
 permissions:
   contents: read
@@ -15,4 +19,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Run changelog draft script
+        env:
+          PREVIOUS_RELEASE_TAG: ${{ inputs.previous-release-tag }}
         run: ./.github/scripts/draft-change-log-entries.sh

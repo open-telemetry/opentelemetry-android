@@ -143,13 +143,27 @@ private fun initOTel(context: Context): OpenTelemetryRum? =
     }.getOrNull()
 ```
 
-This call will return an `OpenTelemetryRum` instance. You can then use the Agent APIs, and additionally
-retrieve the opentelemetry-kotlin and opentelemetry-java APIs for more fine-grained control:
+The example stores the result in a nullable `otelRum` property, so use safe calls when accessing
+the Java and Kotlin APIs. The [Kotlin extensions example](./agent-api-ktx/README.md#usage) shows
+the import and experimental opt-in required for `openTelemetryKotlin`.
 
 ```kotlin
-val otelJavaApi = otelRum.openTelemetry
-val otelKotlinApi = otelRum.openTelemetryKotlin
+val otelJavaApi = otelRum?.openTelemetry
+val otelKotlinApi = otelRum?.openTelemetryKotlin
 ```
+
+### gRPC export
+
+HTTP is the default. To use gRPC, replace `httpExport` in the initialization block with:
+
+```kotlin
+grpcExport {
+    baseUrl = "http://10.0.2.2:4317"
+    baseHeaders = mapOf("foo" to "bar")
+}
+```
+
+The gRPC API requires `@OptIn(Incubating::class)`.
 
 ### Dynamic export headers
 
@@ -201,6 +215,12 @@ Instrumentations are detected at runtime via the classpath, and
 are installed automatically.
 
 The [View click instrumentation](./instrumentation/view-click/README.md) is optional and must be added separately.
+
+### Configuration
+
+Use the `instrumentations` block in the [agent initialization example](#agent-initialization)
+to configure supported instrumentations. For options exposed by an automatically discovered
+instrumentation, see [service-loaded configuration](./docs/WRITING_INSTRUMENTATION.md#service-loaded-configuration).
 
 ## Additional Documentation
 

@@ -3,14 +3,16 @@
 
 Status: development
 
-The ANR (Application Not Responding) instrumentation helps to detect
-when an application becomes unresponsive. This instrumentation functions
-by polling the UI thread once every second, verifying that the main UI
-thread is still active. If 5 consecutive checks fail, then an ANR condition
-has occurred, and telemetry will be generated.
+This instrumentation watches for main-thread stalls while the app is in the
+foreground. The watchdog waits one second before the first check and one second
+after each check finishes. Each check posts a callback to the main thread and
+waits up to one second for it to run. Five consecutive timeouts trigger a
+`device.anr` event with the main thread's stack trace. If the first five checks
+time out, the event occurs about ten seconds after the watchdog starts.
 
-The ANR instrumentation is only active when the application is in the
-foreground.
+The watchdog does not check whether user input is waiting to be handled. It can
+report a stall even when Android does not report a
+[system ANR](https://developer.android.com/topic/performance/anrs/diagnose-and-fix-anrs).
 
 ## Telemetry
 
@@ -20,11 +22,12 @@ This instrumentation produces the following telemetry:
 
 * Type: Event
 * Name: `device.anr`
-* Description: This log event is created when this instrumentation detects an ANR.
-* Status: `ERROR` (always)
+* Description: The watchdog recorded a main-thread stall.
 * Attributes:
-  * `exception.stacktrace`: A string representation of the call stack of the main thread at the time of the ANR.
+  * `exception.stacktrace`: The main thread's call stack as a string when the stall was recorded.
     ([see semconv here](https://github.com/open-telemetry/semantic-conventions/blob/0b3babde7ff9f74b03a1a49adcdb319354d47d85/docs/attributes-registry/exception.md#exception-stacktrace))
+  * `thread.id`: The main thread's Java thread ID.
+  * `thread.name`: The main thread's name.
 
 Note: This instrumentation supports additional user-configurable `AttributeExtractors` that
 may set additional attributes from the given `StackTraceElement[]`.
