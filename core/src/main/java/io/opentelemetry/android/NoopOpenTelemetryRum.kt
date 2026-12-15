@@ -25,6 +25,8 @@ internal object NoopOpenTelemetryRum : OpenTelemetryRum {
     ) {
     }
 
+    override fun startNewSession(): Boolean = false
+
     override fun shutdown() {
     }
 }

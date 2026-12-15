@@ -71,7 +71,7 @@ interface OpenTelemetryRum {
      * A custom session provider cannot be replaced through this API
      * and is left unchanged.
      *
-     * @return true when the replacement completes, or false for a busy transition.
+     * @return true when the replacement completes, or false for a busy transition or a no-op instance.
      * @throws IllegalStateException if this instance does not manage its own sessions, such as when
      * a custom session provider was configured.
      */
