@@ -11,7 +11,6 @@ import io.mockk.mockk
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.IncubatingOpenTelemetryRum
 import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.semconv.events.SessionEndEvent.Companion.SESSION_END_EVENT_NAME
 import io.opentelemetry.android.semconv.events.SessionStartEvent.Companion.SESSION_START_EVENT_NAME
 import io.opentelemetry.android.session.Session
@@ -47,15 +46,10 @@ class StartNewSessionIntegrationTest {
     @Before
     fun setUp() {
         previousExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-        val services = mockk<Services>(relaxed = true)
-        every { services.appLifecycle } returns mockk(relaxed = true)
-        every { services.visibleScreenTracker } returns mockk(relaxed = true)
-        Services.set(services)
     }
 
     @After
     fun tearDown() {
-        Services.set(null)
         Thread.setDefaultUncaughtExceptionHandler(previousExceptionHandler)
     }
 
@@ -93,7 +87,7 @@ class StartNewSessionIntegrationTest {
     }
 
     private fun createRum(provider: SessionProvider? = null): IncubatingOpenTelemetryRum =
-        OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+        OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), { mockk(relaxed = true) }) {
             disableTracing()
             disableLogging()
             disableMetrics()

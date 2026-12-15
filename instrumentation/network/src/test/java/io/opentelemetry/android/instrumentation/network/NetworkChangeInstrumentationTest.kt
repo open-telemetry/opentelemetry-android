@@ -18,7 +18,6 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.internal.services.network.Carrier
@@ -72,7 +71,6 @@ class NetworkChangeInstrumentationTest {
     @After
     fun tearDown() {
         NetworkProviderHolder.set(null)
-        Services.set(null)
         SemconvCompat.useLatestExperimental = true
     }
 
@@ -80,7 +78,7 @@ class NetworkChangeInstrumentationTest {
     fun networkAvailable_wifi() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -103,7 +101,7 @@ class NetworkChangeInstrumentationTest {
     fun networkAvailable_cellular() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -138,7 +136,7 @@ class NetworkChangeInstrumentationTest {
     fun networkLost() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -162,7 +160,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val appStateListener = slot<ApplicationStateListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -202,7 +200,7 @@ class NetworkChangeInstrumentationTest {
         SemconvCompat.useLatestExperimental = false
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -226,7 +224,7 @@ class NetworkChangeInstrumentationTest {
         SemconvCompat.useLatestExperimental = false
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        NetworkChangeInstrumentation { appLifecycle }.install(context, openTelemetryRum)
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -249,7 +247,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val appStateListenerSlot = slot<ApplicationStateListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        val instrumentation = NetworkChangeInstrumentation()
+        val instrumentation = NetworkChangeInstrumentation { appLifecycle }
         instrumentation.install(context, openTelemetryRum)
 
         verify {
@@ -268,7 +266,7 @@ class NetworkChangeInstrumentationTest {
     @Test
     fun uninstallBeforeInstall() {
         val (context, openTelemetryRum) = createTestDependencies()
-        val instrumentation = NetworkChangeInstrumentation()
+        val instrumentation = NetworkChangeInstrumentation { appLifecycle }
 
         instrumentation.uninstall(context, openTelemetryRum)
 
@@ -282,7 +280,7 @@ class NetworkChangeInstrumentationTest {
     fun reinstallationDoesNotDuplicateExtractors() {
         val networkChangeListenerSlots = mutableListOf<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        val instrumentation = NetworkChangeInstrumentation()
+        val instrumentation = NetworkChangeInstrumentation { appLifecycle }
 
         val customExtractor =
             NetworkAttributesExtractor { builder, _ ->
@@ -324,7 +322,7 @@ class NetworkChangeInstrumentationTest {
     fun extractorThrows_eventStillEmittedWithOtherAttributes() {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
-        val instrumentation = NetworkChangeInstrumentation()
+        val instrumentation = NetworkChangeInstrumentation { appLifecycle }
         instrumentation.addAttributesExtractor(NetworkAttributesExtractor { _, _ -> error("boom") })
         instrumentation.install(context, openTelemetryRum)
 
@@ -361,9 +359,6 @@ class NetworkChangeInstrumentationTest {
 
     private fun createTestDependencies(): Pair<Application, OpenTelemetryRum> {
         val app = mockk<Application>()
-        val services = mockk<Services>()
-        every { services.appLifecycle } returns appLifecycle
-        Services.set(services)
         NetworkProviderHolder.set(currentNetworkProvider)
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns otelTesting.openTelemetry

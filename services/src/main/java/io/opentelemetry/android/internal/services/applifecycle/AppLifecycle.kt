@@ -5,6 +5,7 @@
 
 package io.opentelemetry.android.internal.services.applifecycle
 
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.internal.services.Service
 
 /**
@@ -14,4 +15,27 @@ interface AppLifecycle : Service {
     fun registerListener(listener: ApplicationStateListener)
 
     fun unregisterListener(listener: ApplicationStateListener)
+
+    companion object {
+        private var instance: AppLifecycle? = null
+
+        @JvmStatic
+        fun get(): AppLifecycle =
+            synchronized(this) {
+                instance
+                    ?: AppLifecycleImpl(ApplicationStateWatcher(), ProcessLifecycleOwner.get().lifecycle)
+                        .also { instance = it }
+            }
+
+        /**
+         * Closes the shared instance, if one was created, so that the next [get] creates a new one.
+         */
+        @JvmStatic
+        fun reset() {
+            synchronized(this) {
+                instance?.close()
+                instance = null
+            }
+        }
+    }
 }

@@ -18,6 +18,7 @@ import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import io.mockk.verify
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -47,6 +48,19 @@ internal class VisibleScreenTrackerTest {
 
         verify { application.unregisterActivityLifecycleCallbacks(callbacksCaptors[0]) }
         verify { application.unregisterActivityLifecycleCallbacks(callbacksCaptors[1]) }
+    }
+
+    @Test
+    fun sharedInstanceIsReusedUntilReset() {
+        val first = VisibleScreenTracker.get(application)
+        assertThat(VisibleScreenTracker.get(application)).isSameAs(first)
+
+        VisibleScreenTracker.reset()
+        verify(exactly = 2) { application.unregisterActivityLifecycleCallbacks(any()) }
+
+        val second = VisibleScreenTracker.get(application)
+        assertThat(second).isNotSameAs(first)
+        VisibleScreenTracker.reset()
     }
 
     @Test

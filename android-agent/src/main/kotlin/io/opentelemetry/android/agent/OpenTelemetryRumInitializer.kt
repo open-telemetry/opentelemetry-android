@@ -18,7 +18,6 @@ import io.opentelemetry.android.agent.session.SessionManager
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.export.FilteringSpanExporter
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.context.propagation.TextMapPropagator
@@ -40,10 +39,16 @@ object OpenTelemetryRumInitializer {
      * should behave.
      */
     @JvmStatic
-    @Suppress("CyclomaticComplexMethod") // Detekt counts the exporter DSL's with call toward the complexity limit.
     fun initialize(
         context: Context,
         configuration: (OpenTelemetryConfiguration.() -> Unit) = {},
+    ): OpenTelemetryRum = initialize(context, { AppLifecycle.get() }, configuration)
+
+    @Suppress("CyclomaticComplexMethod") // Detekt counts the exporter DSL's with call toward the complexity limit.
+    internal fun initialize(
+        context: Context,
+        appLifecycle: () -> AppLifecycle,
+        configuration: (OpenTelemetryConfiguration.() -> Unit),
     ): OpenTelemetryRum {
         // ensure we're using the Application Context to prevent potential leaks.
         // if context.applicationContext is null (e.g. called from within attachBaseContext),
@@ -64,7 +69,7 @@ object OpenTelemetryRumInitializer {
                 cfg.diskBufferingConfig.applyToRumConfig()
 
                 val sessionProvider =
-                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(Services.get(ctx).appLifecycle, cfg).also { manager = it }
+                    cfg.sessionConfig.sessionProvider ?: createSessionProvider(appLifecycle(), cfg).also { manager = it }
                 setSessionProvider(sessionProvider)
                 setResource(cfg.resourceProvider(ctx))
                 setClock(cfg.clock)

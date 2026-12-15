@@ -26,9 +26,6 @@ import io.opentelemetry.android.features.diskbuffering.scheduler.ScheduleEnablem
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoaderImpl
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.internal.services.Services
-import io.opentelemetry.android.internal.services.Services.Companion.set
-import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.internal.services.network.CurrentNetworkProvider
 import io.opentelemetry.android.internal.services.network.NetworkProviderHolder
 import io.opentelemetry.android.internal.services.storage.CacheStorage
@@ -98,6 +95,9 @@ class OpenTelemetryRumBuilderTest {
     private lateinit var application: Application
 
     @MockK
+    private lateinit var visibleScreenTracker: VisibleScreenTracker
+
+    @MockK
     private lateinit var looper: Looper
 
     @MockK
@@ -118,6 +118,7 @@ class OpenTelemetryRumBuilderTest {
         every { application.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivityManager
         InitializationEvents.set(initializationEvents)
         NetworkProviderHolder.set(mockk<CurrentNetworkProvider>(relaxed = true))
+        every { visibleScreenTracker.currentlyVisibleScreen } returns CUR_SCREEN_NAME
     }
 
     @After
@@ -126,13 +127,12 @@ class OpenTelemetryRumBuilderTest {
         clearAllMocks()
         resetForTesting()
         InitializationEvents.resetForTest()
-        set(null)
+        VisibleScreenTracker.reset()
         NetworkProviderHolder.set(null)
     }
 
     @Test
     fun shouldBuildTracerProvider() {
-        createAndSetServiceManager()
         val openTelemetryRum =
             makeBuilder()
                 .setResource(resource)
@@ -175,7 +175,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun shouldBuildLogRecordProvider() {
-        createAndSetServiceManager()
         val openTelemetryRum =
             makeBuilder()
                 .setResource(resource)
@@ -217,7 +216,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun preservesExplicitSessionIdOnLogs() {
-        createAndSetServiceManager()
         val openTelemetryRum =
             makeBuilder()
                 .setSessionProvider(SessionProvider { "current-session" })
@@ -329,7 +327,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun shouldInstallInstrumentation() {
-        createAndSetServiceManager()
         val sessionProvider = mockk<SessionProvider>()
         val localInstrumentation =
             mockk<AndroidInstrumentation>(relaxed = true) {
@@ -341,7 +338,7 @@ class OpenTelemetryRumBuilderTest {
             }
 
         val builder =
-            OpenTelemetryRumBuilder(application, buildConfig())
+            OpenTelemetryRumBuilder(application, buildConfig()) { visibleScreenTracker }
                 .addInstrumentation(localInstrumentation)
                 .setSessionProvider(sessionProvider)
         (builder.instrumentationLoader as AndroidInstrumentationLoaderImpl).registerForTest(classpathInstrumentation)
@@ -353,7 +350,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun shouldInstallInstrumentation_excludingClasspathImplsWhenRequestedInConfig() {
-        createAndSetServiceManager()
         val sessionProvider = mockk<SessionProvider>()
         val localInstrumentation =
             mockk<AndroidInstrumentation>(relaxed = true) {
@@ -368,7 +364,8 @@ class OpenTelemetryRumBuilderTest {
             OpenTelemetryRumBuilder(
                 application,
                 buildConfig().disableInstrumentationDiscovery(),
-            ).addInstrumentation(localInstrumentation)
+            ) { visibleScreenTracker }
+                .addInstrumentation(localInstrumentation)
                 .setSessionProvider(sessionProvider)
         (builder.instrumentationLoader as AndroidInstrumentationLoaderImpl).registerForTest(classpathInstrumentation)
         builder.build()
@@ -472,7 +469,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun setLogRecordExporterCustomizer() {
-        createAndSetServiceManager()
         val wasCalled = AtomicBoolean(false)
         val customizer: (LogRecordExporter) -> LogRecordExporter = {
             wasCalled.set(true)
@@ -519,8 +515,6 @@ class OpenTelemetryRumBuilderTest {
     @Ignore("Earlier with mockito cacheDir was null which was causing this TC to pass")
     @Test
     fun diskBufferingEnabled() {
-        createAndSetServiceManager()
-
         val exporterSlot = slot<SpanExporter>()
         val scheduleHandler = mockk<ScheduleEnablement>(relaxed = true)
         val events = mockk<InitializationEvents>(relaxed = true)
@@ -549,7 +543,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun diskBufferingEnabled_when_exception_thrown() {
-        createAndSetServiceManager()
         val cacheStorage = mockk<CacheStorage>()
         every { cacheStorage.cacheDir } answers { throw IOException() }
 
@@ -584,7 +577,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun diskBufferingEnabled_when_non_io_exception_thrown() {
-        createAndSetServiceManager()
         val cacheStorage = mockk<CacheStorage>()
         every { cacheStorage.cacheDir } answers { throw SecurityException() }
 
@@ -619,7 +611,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun diskBufferingRespectsDisabledSignals() {
-        createAndSetServiceManager()
         val scheduleHandler = mockk<ScheduleEnablement>(relaxed = true)
         val events = mockk<InitializationEvents>(relaxed = true)
         InitializationEvents.resetForTest()
@@ -655,7 +646,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun diskBufferingDisabledScheduleWhenAllSignalsDisabled() {
-        createAndSetServiceManager()
         val scheduleHandler = mockk<ScheduleEnablement>(relaxed = true)
         val events = mockk<InitializationEvents>(relaxed = true)
         InitializationEvents.resetForTest()
@@ -690,7 +680,6 @@ class OpenTelemetryRumBuilderTest {
     fun otelReadyListeners() {
         val config = buildConfig()
         val seen = AtomicReference<OpenTelemetry>()
-        createAndSetServiceManager()
         RumBuilder
             .builder(application, config)
             .addOtelReadyListener { otel: OpenTelemetry -> seen.set(otel) }
@@ -702,7 +691,6 @@ class OpenTelemetryRumBuilderTest {
     fun throwingOtelReadyListenerDoesNotStopOtherListeners() {
         val config = buildConfig()
         val seen = AtomicReference<OpenTelemetry>()
-        createAndSetServiceManager()
         val rum =
             RumBuilder
                 .builder(application, config)
@@ -746,7 +734,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun verifyGlobalAttrsForLogs() {
-        createAndSetServiceManager()
         val otelRumConfig = buildConfig()
         otelRumConfig.setGlobalAttributes {
             Attributes.of(
@@ -756,8 +743,7 @@ class OpenTelemetryRumBuilderTest {
         }
 
         val rum =
-            RumBuilder
-                .builder(application, otelRumConfig)
+            OpenTelemetryRumBuilder(application, otelRumConfig) { visibleScreenTracker }
                 .registerLoggerProviderCustomizer { sdkLoggerProviderBuilder: SdkLoggerProviderBuilder, _: Context ->
                     sdkLoggerProviderBuilder.addLogRecordProcessor(
                         SimpleLogRecordProcessor.create(logsExporter),
@@ -793,7 +779,6 @@ class OpenTelemetryRumBuilderTest {
 
     @Test
     fun initializationEventsDisabledByDefault() {
-        createAndSetServiceManager()
         val events = mockk<InitializationEvents>(relaxed = true)
         InitializationEvents.resetForTest()
         InitializationEvents.set(events)
@@ -808,7 +793,6 @@ class OpenTelemetryRumBuilderTest {
     @OptIn(IncubatingApi::class)
     @Test
     fun disableSessionIdPreventsSessionIdOnSpansAndLogs() {
-        createAndSetServiceManager()
         val openTelemetryRum =
             RumBuilder
                 .builder(
@@ -844,7 +828,6 @@ class OpenTelemetryRumBuilderTest {
     @OptIn(IncubatingApi::class)
     @Test
     fun disableScreenAttributesPreventsScreenNameOnSpansAndLogs() {
-        createAndSetServiceManager()
         val openTelemetryRum =
             RumBuilder
                 .builder(
@@ -876,7 +859,7 @@ class OpenTelemetryRumBuilderTest {
         assertThat(log.attributes.get(stringKey(APP_SCREEN_NAME))).isNull()
     }
 
-    private fun makeBuilder(): OpenTelemetryRumBuilder = RumBuilder.builder(application, buildConfig())
+    private fun makeBuilder(): OpenTelemetryRumBuilder = OpenTelemetryRumBuilder(application, buildConfig()) { visibleScreenTracker }
 
     private fun buildConfig(): OtelRumConfig =
         OtelRumConfig()
@@ -886,15 +869,5 @@ class OpenTelemetryRumBuilderTest {
 
     companion object {
         const val CUR_SCREEN_NAME: String = "Celebratory Token"
-
-        private fun createAndSetServiceManager(): Services {
-            val services = mockk<Services>()
-            every { services.appLifecycle } returns mockk<AppLifecycle>()
-            val screenService = mockk<VisibleScreenTracker>()
-            every { screenService.currentlyVisibleScreen } returns CUR_SCREEN_NAME
-            every { services.visibleScreenTracker } returns screenService
-            set(services)
-            return services
-        }
     }
 }

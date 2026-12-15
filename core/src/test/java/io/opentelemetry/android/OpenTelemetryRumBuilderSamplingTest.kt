@@ -14,7 +14,6 @@ import io.mockk.verify
 import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.trace.Span
@@ -42,13 +41,11 @@ class OpenTelemetryRumBuilderSamplingTest {
 
     @Before
     fun setup() {
-        Services.set(mockk(relaxed = true))
         InitializationEvents.set(mockk(relaxed = true))
     }
 
     @After
     fun tearDown() {
-        Services.set(null)
         InitializationEvents.resetForTest()
         clearAllMocks()
     }
@@ -203,7 +200,7 @@ class OpenTelemetryRumBuilderSamplingTest {
 
     private fun OpenTelemetryRum.span(name: String) = openTelemetry.getTracer("test").spanBuilder(name)
 
-    private fun makeBuilder(): OpenTelemetryRumBuilder = OpenTelemetryRumBuilder(application, buildConfig())
+    private fun makeBuilder(): OpenTelemetryRumBuilder = OpenTelemetryRumBuilder(application, buildConfig()) { mockk(relaxed = true) }
 
     private fun buildConfig(): OtelRumConfig =
         OtelRumConfig()

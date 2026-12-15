@@ -10,7 +10,7 @@ import androidx.annotation.VisibleForTesting
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
-import io.opentelemetry.android.internal.services.Services.Companion.get
+import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.internal.services.network.CurrentNetwork
 import io.opentelemetry.android.internal.services.network.NetworkProviderHolder
 import io.opentelemetry.api.common.AttributesBuilder
@@ -22,7 +22,11 @@ fun interface NetworkAttributesExtractor : (AttributesBuilder, CurrentNetwork) -
 
 /** Generates telemetry for when the network status changes.  */
 @AutoService(AndroidInstrumentation::class)
-class NetworkChangeInstrumentation : AndroidInstrumentation {
+class NetworkChangeInstrumentation internal constructor(
+    private val appLifecycle: () -> AppLifecycle,
+) : AndroidInstrumentation {
+    constructor() : this({ AppLifecycle.get() })
+
     @VisibleForTesting
     internal val additionalAttributeExtractors: MutableList<NetworkAttributesExtractor> = ArrayList()
 
@@ -45,7 +49,7 @@ class NetworkChangeInstrumentation : AndroidInstrumentation {
         val listener = NetworkApplicationListener(NetworkProviderHolder.get(context))
         val logger = openTelemetryRum.openTelemetry.logsBridge["io.opentelemetry.network"]
         listener.startMonitoring(logger, extractors)
-        get(context).appLifecycle.registerListener(listener)
+        appLifecycle().registerListener(listener)
         networkApplicationListener = listener
     }
 
@@ -55,7 +59,7 @@ class NetworkChangeInstrumentation : AndroidInstrumentation {
     ) {
         networkApplicationListener?.let { listener ->
             listener.stopMonitoring()
-            get(context).appLifecycle.unregisterListener(listener)
+            appLifecycle().unregisterListener(listener)
         }
         networkApplicationListener = null
     }

@@ -19,7 +19,6 @@ import io.opentelemetry.android.SessionIdRatioBasedSampler
 import io.opentelemetry.android.agent.session.SessionIdTimeoutHandler
 import io.opentelemetry.android.agent.session.SessionStorage
 import io.opentelemetry.android.internal.initialization.InitializationEvents
-import io.opentelemetry.android.internal.services.Services
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
@@ -51,12 +50,11 @@ class OpenTelemetryRumInitializerTest {
     @Before
     fun setUp() {
         appLifecycle = mockk(relaxed = true)
-        createAndSetServiceManager()
     }
 
     @After
     fun tearDown() {
-        Services.set(null)
+        AppLifecycle.reset()
     }
 
     @Test
@@ -64,6 +62,7 @@ class OpenTelemetryRumInitializerTest {
         val rum =
             OpenTelemetryRumInitializer.initialize(
                 context = RuntimeEnvironment.getApplication(),
+                appLifecycle = { appLifecycle },
                 configuration = {
                     httpExport {
                         baseUrl = "http://127.0.0.1:4318"
@@ -297,7 +296,7 @@ class OpenTelemetryRumInitializerTest {
         val listener = slot<SessionIdTimeoutHandler>()
         every { appLifecycle.registerListener(capture(listener)) } just Runs
         val rum =
-            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), { appLifecycle }) {
                 diskBuffering { enabled(false) }
                 httpExport { baseUrl = "http://127.0.0.1:4318" }
             }
@@ -328,7 +327,7 @@ class OpenTelemetryRumInitializerTest {
         every { storage.getPreviousSession() } returns null
         every { storage.save(capture(saved)) } returns Unit
         val rum =
-            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), { appLifecycle }) {
                 this.clock = clock
                 session { storage(storage) }
                 diskBuffering { enabled(false) }
@@ -375,7 +374,7 @@ class OpenTelemetryRumInitializerTest {
         val testClock = TestClock.create()
         val observer = mockk<SessionObserver>(relaxed = true)
         val rum =
-            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication()) {
+            OpenTelemetryRumInitializer.initialize(RuntimeEnvironment.getApplication(), { appLifecycle }) {
                 clock = testClock
                 disableLogging()
                 disableTracing()
@@ -402,14 +401,5 @@ class OpenTelemetryRumInitializerTest {
         } finally {
             rum.shutdown()
         }
-    }
-
-    private fun createAndSetServiceManager(): Services {
-        val services = mockk<Services>()
-        every { services.appLifecycle }.returns(appLifecycle)
-        every { services.visibleScreenTracker }.returns(mockk(relaxed = true))
-        every { services.close() } just Runs
-        Services.set(services)
-        return services
     }
 }
