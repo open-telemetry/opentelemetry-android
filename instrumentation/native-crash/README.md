@@ -22,6 +22,9 @@ timestamp.epoch_nanos=<positive integer>
 ```
 
 The native writer and Kotlin reader must keep these keys and value formats in sync.
+Session-aware capture can append a `session.id` property using Java properties escaping.
+An empty value records an unknown session. Blank IDs and property lines over 512 bytes,
+including the key and newline, use the empty value.
 
 The versioned binary format used for native frame recovery is documented in
 [`SNAPSHOT_FORMAT.md`](SNAPSHOT_FORMAT.md). Runtime snapshot capture remains follow-up work.
