@@ -6,13 +6,19 @@
 package io.opentelemetry.android.instrumentation.vitals
 
 import android.app.Activity
+import android.os.Looper
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifySequence
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
-import org.junit.jupiter.api.Test
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
+@RunWith(AndroidJUnit4::class)
 class VitalsVisibilityTest {
     private val listener = mockk<ApplicationStateListener>(relaxed = true)
     private val visibility = VitalsVisibility(listener)
@@ -23,6 +29,7 @@ class VitalsVisibilityTest {
         visibility.onStart(mockk())
         visibility.onActivityStopped(activity)
         visibility.onActivityStarted(activity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         visibility.onActivityStopped(activity)
         visibility.onStop(mockk())
 
@@ -35,10 +42,41 @@ class VitalsVisibilityTest {
     }
 
     @Test
+    fun `late install with two visible activities resumes sampling when only one stops`() {
+        val other = mockk<Activity>(relaxed = true)
+        visibility.onStart(mockk())
+        visibility.onActivityStopped(activity)
+        verify(exactly = 1) { listener.onApplicationBackgrounded() }
+        // The process remains started because the other activity is still visible.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        verify(exactly = 2) { listener.onApplicationForegrounded() }
+
+        visibility.onActivityStopped(other)
+        visibility.onStop(mockk())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        verify(exactly = 2) { listener.onApplicationForegrounded() }
+        verify(exactly = 2) { listener.onApplicationBackgrounded() }
+    }
+
+    @Test
+    fun `uninstall cancels a pending visibility recheck`() {
+        visibility.onStart(mockk())
+        visibility.onActivityStopped(activity)
+        visibility.cancelRecheck()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        verifySequence {
+            listener.onApplicationForegrounded()
+            listener.onApplicationBackgrounded()
+        }
+    }
+
+    @Test
     fun `process start does not double count an activity we already saw`() {
         visibility.onActivityStarted(activity)
         visibility.onStart(mockk())
         visibility.onActivityStopped(activity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
 
         verifySequence {
             listener.onApplicationForegrounded()

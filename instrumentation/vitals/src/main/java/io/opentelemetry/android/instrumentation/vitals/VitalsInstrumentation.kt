@@ -111,6 +111,7 @@ class VitalsInstrumentation : AndroidInstrumentation {
             periodic.stop()
             runOnMainThread {
                 visibility?.let {
+                    it.cancelRecheck()
                     ProcessLifecycleOwner.get().lifecycle.removeObserver(it)
                     val application = context as? Application ?: context.applicationContext as? Application
                     application?.unregisterActivityLifecycleCallbacks(it)
