@@ -167,6 +167,19 @@ class AppLifecycleEventEmitterTest {
     }
 
     @Test
+    fun `a stop it never saw start does not end a started activity`() {
+        val emitter = emitter()
+        val unknown = mockk<Activity>(relaxed = true)
+        emitter.start(visible = false)
+        emitter.onActivityStarted(activity)
+        emitter.onActivityStopped(unknown)
+
+        assertThat(states()).containsExactly("created", "foreground")
+        emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("created", "foreground", "background")
+    }
+
+    @Test
     fun `an activity seen before start is not counted twice`() {
         val emitter = emitter()
         emitter.onActivityStarted(activity)
