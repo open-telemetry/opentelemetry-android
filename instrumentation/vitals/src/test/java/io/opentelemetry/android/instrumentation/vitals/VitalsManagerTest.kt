@@ -9,6 +9,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
 class VitalsManagerTest {
     private val reader = FakeProcessReader()
@@ -88,6 +89,24 @@ class VitalsManagerTest {
 
         queued.removeAt(0).run()
         assertThat(manager.memoryUsage).isEqualTo(100L * 1024 * 1024)
+    }
+
+    @Test
+    fun `retries a rejected memory refresh without reading on the main thread`() {
+        var reject = true
+        val rejectFirst =
+            Executor { task ->
+                if (reject) throw RejectedExecutionException()
+                queued += task
+            }
+        val manager = VitalsManager(reader, rejectFirst) { true }
+
+        assertThat(manager.memoryUsage).isNull()
+        reject = false
+        assertThat(manager.memoryUsage).isNull()
+        assertThat(reader.rssReads).isZero()
+        queued.single().run()
+        assertThat(manager.memoryUsage).isEqualTo(reader.rss)
     }
 
     @Test

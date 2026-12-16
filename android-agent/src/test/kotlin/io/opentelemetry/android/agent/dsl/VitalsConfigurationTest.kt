@@ -52,6 +52,26 @@ class VitalsConfigurationTest {
     }
 
     @Test
+    fun `only registers the log processor when tracing is disabled`() {
+        otelConfig.disableTracing()
+        otelConfig.instrumentations { vitals { enabled(true) } }
+        configure()
+
+        assertThat(tracerCustomizers).isEmpty()
+        assertThat(loggerCustomizers).hasSize(1)
+    }
+
+    @Test
+    fun `only registers the span processor when logging is disabled`() {
+        otelConfig.disableLogging()
+        otelConfig.instrumentations { vitals { enabled(true) } }
+        configure()
+
+        assertThat(tracerCustomizers).hasSize(1)
+        assertThat(loggerCustomizers).isEmpty()
+    }
+
+    @Test
     fun `stamps spans and log records once enabled, adding the log processor first`() {
         otelConfig.instrumentations { vitals { enabled(true) } }
         configure()
