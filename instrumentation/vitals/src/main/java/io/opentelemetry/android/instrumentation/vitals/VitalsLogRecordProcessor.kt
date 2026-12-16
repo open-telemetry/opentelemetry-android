@@ -20,7 +20,10 @@ internal class VitalsLogRecordProcessor(
     ) {
         // Native crashes are replayed on the next launch, in a different process.
         if (logRecord.instrumentationScopeInfo.name == NATIVE_CRASH_SCOPE) return
-        val attributes = manager.attributes { logRecord.getAttribute(it) != null }
-        if (!attributes.isEmpty) logRecord.setAllAttributes(attributes)
+        manager.stamp(
+            has = { logRecord.getAttribute(it) != null },
+            putCpu = logRecord::setAttribute,
+            putMemory = logRecord::setAttribute,
+        )
     }
 }

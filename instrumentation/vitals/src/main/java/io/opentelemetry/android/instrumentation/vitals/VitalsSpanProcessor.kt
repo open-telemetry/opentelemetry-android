@@ -18,8 +18,11 @@ internal class VitalsSpanProcessor(
         parentContext: Context,
         span: ReadWriteSpan,
     ) {
-        val attributes = manager.attributes { span.getAttribute(it) != null }
-        if (!attributes.isEmpty) span.setAllAttributes(attributes)
+        manager.stamp(
+            has = { span.getAttribute(it) != null },
+            putCpu = span::setAttribute,
+            putMemory = span::setAttribute,
+        )
     }
 
     override fun isStartRequired(): Boolean = true

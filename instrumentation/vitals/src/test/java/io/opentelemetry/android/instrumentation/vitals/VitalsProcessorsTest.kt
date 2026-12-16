@@ -47,7 +47,13 @@ class VitalsProcessorsTest {
             .startSpan()
             .end()
 
-        val (plain, preset) = exporter.finishedSpanItems
+        tracer
+            .spanBuilder("cpu only")
+            .setAttribute(PROCESS_CPU_AVAILABLE_TIME_KEY, 3.0)
+            .startSpan()
+            .end()
+
+        val (plain, preset, cpuOnly) = exporter.finishedSpanItems
         assertThat(plain.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.1)
         assertThat(plain.attributes.get(PROCESS_CPU_USED_TIME_KEY)).isEqualTo(0.4)
         assertThat(plain.attributes.get(PROCESS_CPU_AVAILABLE_TIME_KEY)).isEqualTo(4.0)
@@ -56,6 +62,9 @@ class VitalsProcessorsTest {
         assertThat(preset.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isNull()
         assertThat(preset.attributes.get(PROCESS_CPU_USED_TIME_KEY)).isEqualTo(9.0)
         assertThat(preset.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(1L)
+        assertThat(cpuOnly.attributes.get(PROCESS_CPU_AVAILABLE_TIME_KEY)).isEqualTo(3.0)
+        assertThat(cpuOnly.attributes.get(PROCESS_CPU_USED_TIME_KEY)).isNull()
+        assertThat(cpuOnly.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(100L * 1024 * 1024)
     }
 
     @Test
@@ -110,11 +119,15 @@ class VitalsProcessorsTest {
             .setAttribute(PROCESS_MEMORY_USAGE_KEY, 5L)
             .emit()
 
-        val (plain, preset) = exporter.finishedLogRecordItems
+        logger.logRecordBuilder().setAttribute(PROCESS_MEMORY_USAGE_KEY, 7L).emit()
+
+        val (plain, preset, memoryOnly) = exporter.finishedLogRecordItems
         assertThat(plain.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.1)
         assertThat(plain.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(100L * 1024 * 1024)
         assertThat(preset.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.6)
         assertThat(preset.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(5L)
+        assertThat(memoryOnly.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(7L)
+        assertThat(memoryOnly.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.1)
     }
 
     @Test
