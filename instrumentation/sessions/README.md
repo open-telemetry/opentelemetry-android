@@ -45,26 +45,20 @@ To emit those events, the provider must also implement [SessionPublisher](../../
 
 ### Starting a new session
 
-Apps using the default session manager can choose when to start a new session. Pass the instance
-returned by `OpenTelemetryRumInitializer.initialize` to this helper. It uses the incubating
-`startNewSession()` API to immediately start a session linked to the previous one.
+Apps using the default session manager can choose when to start a new session. Call
+`startNewSession()` on the instance returned by `OpenTelemetryRumInitializer.initialize` to
+immediately start a session linked to the previous one.
 
 ```kotlin
-import io.opentelemetry.android.Incubating
-import io.opentelemetry.android.IncubatingOpenTelemetryRum
 import io.opentelemetry.android.OpenTelemetryRum
 
-@OptIn(Incubating::class)
-fun replaceSession(rum: OpenTelemetryRum): Boolean {
-    val agent = rum as? IncubatingOpenTelemetryRum ?: return false
-    return agent.startNewSession()
-}
+fun replaceSession(rum: OpenTelemetryRum): Boolean = rum.startNewSession()
 ```
 
 If another session transition is in progress, `startNewSession()` returns `false`. Retry after
-that transition completes if the app still needs a new session. The helper also returns `false`
-when passed an instance without the incubating API. With a custom session provider,
-`startNewSession()` throws `IllegalStateException`.
+that transition completes if the app still needs a new session. It throws `IllegalStateException`
+when the instance does not manage its own sessions: with a custom session provider, or when the
+instance was built directly with [core](../../core) or passed to an instrumentation callback.
 
 ## Installation
 

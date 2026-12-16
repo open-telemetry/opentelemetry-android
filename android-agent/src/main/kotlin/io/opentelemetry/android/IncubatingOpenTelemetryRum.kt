@@ -15,7 +15,7 @@ package io.opentelemetry.android
  */
 @Incubating
 @Deprecated(
-    "startNewSession() is now part of OpenTelemetryRum.",
-    ReplaceWith("OpenTelemetryRum", "io.opentelemetry.android.OpenTelemetryRum"),
+    "startNewSession() is now part of OpenTelemetryRum. Call it on the instance returned by " +
+        "OpenTelemetryRumInitializer.initialize(); instances that do not manage their own sessions throw.",
 )
 interface IncubatingOpenTelemetryRum : OpenTelemetryRum
