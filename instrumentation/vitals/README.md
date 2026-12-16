@@ -1,14 +1,21 @@
 # App CPU and memory
 
 This incubating instrumentation adds process CPU and resident memory readings to spans and logs.
-It is off by default. To enable it in the Android agent, opt in to `Incubating` and configure
-the readings in the initializer.
+It is off by default. In the Android agent, annotate the function that initializes the SDK
+with `@OptIn(Incubating::class)` and enable vitals in the initializer.
 
 ```kotlin
-OpenTelemetryRumInitializer.initialize(context) {
-    instrumentations {
-        vitals {
-            enabled(true) // stamps spans and logs
+import android.content.Context
+import io.opentelemetry.android.Incubating
+import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
+
+@OptIn(Incubating::class)
+fun initializeTelemetry(context: Context) {
+    OpenTelemetryRumInitializer.initialize(context) {
+        instrumentations {
+            vitals {
+                enabled(true) // stamps spans and logs
+            }
         }
     }
 }
