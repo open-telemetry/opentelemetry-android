@@ -42,6 +42,7 @@ dependencies {
     api(platform(libs.opentelemetry.platform.alpha)) // Required for sonatype publishing
 
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":common"))
     implementation(project(":semconv"))
 

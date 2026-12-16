@@ -33,6 +33,7 @@ class WithOpenTelemetryComposeTest {
     private val rum =
         mockk<OpenTelemetryRum> {
             every { openTelemetry } returns OpenTelemetry.noop()
+            every { androidClock } returns TestAndroidClock
         }
 
     @Test

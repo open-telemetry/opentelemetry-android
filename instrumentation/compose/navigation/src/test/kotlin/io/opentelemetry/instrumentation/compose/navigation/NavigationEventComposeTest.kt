@@ -47,6 +47,7 @@ class NavigationEventComposeTest {
         rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns otel.openTelemetry
+                every { androidClock } returns TestAndroidClock
             }
     }
 

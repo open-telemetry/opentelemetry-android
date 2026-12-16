@@ -40,6 +40,7 @@ class SessionInstrumentationTest {
     @BeforeEach
     fun setup() {
         every { rum.openTelemetry } returns otelTesting.openTelemetry
+        every { rum.androidClock } returns TestAndroidClock
         every { rum.sessionProvider } returns publisher
         every { publisher.addObserver(capture(observers)) } just Runs
         every { publisher.removeObserver(any()) } just Runs

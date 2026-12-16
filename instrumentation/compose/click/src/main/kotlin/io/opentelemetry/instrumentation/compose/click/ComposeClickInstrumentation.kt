@@ -10,7 +10,7 @@ import android.content.Context
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
-import io.opentelemetry.kotlin.toOtelKotlinApi
+import io.opentelemetry.android.openTelemetryKotlin
 
 @AutoService(AndroidInstrumentation::class)
 class ComposeClickInstrumentation : AndroidInstrumentation {
@@ -25,8 +25,7 @@ class ComposeClickInstrumentation : AndroidInstrumentation {
     ) {
         val generator =
             ComposeClickEventGenerator(
-                openTelemetryRum.openTelemetry
-                    .toOtelKotlinApi()
+                openTelemetryRum.openTelemetryKotlin
                     .loggerProvider
                     .getLogger("io.opentelemetry.android.instrumentation.compose.click"),
             )

@@ -47,7 +47,6 @@ import io.opentelemetry.android.semconv.AppAttributes.APP_WIDGET_NAME_KEY
 import io.opentelemetry.android.semconv.events.AppScreenClickEvent.Companion.APP_SCREEN_CLICK_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetClickEvent.Companion.APP_WIDGET_CLICK_EVENT_NAME
 import io.opentelemetry.android.session.SessionProvider
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
@@ -104,7 +103,7 @@ internal class ComposeInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ComposeClickActivityCallback>()
@@ -174,7 +173,7 @@ internal class ComposeInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ComposeClickActivityCallback>()
@@ -229,6 +228,7 @@ internal class ComposeInstrumentationTest {
         val openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
+                every { androidClock } returns TestAndroidClock
             }
         val instrumentation = ComposeClickInstrumentation()
 

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.android.instrumentation.screenorientation
 
 import android.content.Context
@@ -12,6 +14,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.semconv.ScreenAttributes.SCREEN_ORIENTATION_KEY
 import io.opentelemetry.android.semconv.events.DeviceScreenOrientationEvent.Companion.DEVICE_SCREEN_ORIENTATION_EVENT_NAME
+import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,10 +31,9 @@ class ScreenOrientationDetectorTest {
     val openTelemetryRule: OpenTelemetryRule = OpenTelemetryRule.create()
 
     private val logger =
-        openTelemetryRule.openTelemetry
-            .logsBridge
-            .loggerBuilder("io.opentelemetry.test")
-            .build()
+        openTelemetryRule.openTelemetryKotlin
+            .loggerProvider
+            .getLogger("io.opentelemetry.test")
     private val applicationContext = mockk<Context>()
 
     @Before
