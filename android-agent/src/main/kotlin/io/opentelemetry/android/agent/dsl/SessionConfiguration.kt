@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(Incubating::class)
 class SessionConfiguration internal constructor(
     private val rumConfig: OtelRumConfig,
-    private val instrumentationLoader: AndroidInstrumentationLoader? = null,
+    private val instrumentationLoader: AndroidInstrumentationLoader,
 ) {
     /**
      * Whether the global span and log appenders should automatically inject the `session.id`
@@ -41,7 +41,7 @@ class SessionConfiguration internal constructor(
             }
             // Without session IDs, `background` is neither given one nor dropped for lacking one.
             instrumentationLoader
-                ?.getByType(AppLifecycleInstrumentation::class.java)
+                .getByType(AppLifecycleInstrumentation::class.java)
                 ?.includeSessionId = value
         }
 
