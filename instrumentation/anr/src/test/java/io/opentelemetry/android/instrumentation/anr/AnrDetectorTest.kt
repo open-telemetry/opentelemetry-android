@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+@file:OptIn(ExperimentalApi::class)
+
 package io.opentelemetry.android.instrumentation.anr
 
 import android.os.Looper
@@ -10,13 +12,14 @@ import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.internal.services.applifecycle.AppLifecycle
-import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.sdk.OpenTelemetrySdk
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.OpenTelemetry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.concurrent.ScheduledExecutorService
@@ -36,7 +39,7 @@ internal class AnrDetectorTest {
     @Test
     fun shouldInstallInstrumentation() {
         every { mainLooper.thread } returns Thread()
-        val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
+        val openTelemetry = mockk<OpenTelemetry>(relaxed = true)
 
         val extractor =
             EventAttributesExtractor { _, _: Array<StackTraceElement> ->
@@ -71,7 +74,7 @@ internal class AnrDetectorTest {
     @Test
     fun shouldStopInstrumentation() {
         every { mainLooper.thread } returns Thread()
-        val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
+        val openTelemetry = mockk<OpenTelemetry>(relaxed = true)
 
         val anrDetector =
             AnrDetector(
@@ -91,7 +94,7 @@ internal class AnrDetectorTest {
 
     @Test
     fun shouldHandleStopBeforeStart() {
-        val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
+        val openTelemetry = mockk<OpenTelemetry>(relaxed = true)
 
         val anrDetector =
             AnrDetector(

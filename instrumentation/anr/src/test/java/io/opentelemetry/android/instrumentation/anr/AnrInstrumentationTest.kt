@@ -193,6 +193,7 @@ internal class AnrInstrumentationTest {
         val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder().build()
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns openTelemetry
+        every { openTelemetryRum.androidClock } returns TestAndroidClock
 
         return Pair(app, openTelemetryRum)
     }

@@ -11,9 +11,12 @@ import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.instrumentation.utils.threadIdCompat
 import io.opentelemetry.android.semconv.events.DeviceAnrEvent
+import io.opentelemetry.api.common.AttributeType
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.context.Context
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.ThreadAttributes.THREAD_ID
@@ -32,6 +35,7 @@ internal val DEFAULT_POLL_DURATION_NS = SECONDS.toNanos(1)
  *
  * @param pollDurationNs - exists for testing
  */
+@OptIn(ExperimentalApi::class)
 internal class AnrWatcher(
     private val uiHandler: Handler,
     private val mainThread: Thread,
@@ -85,19 +89,16 @@ internal class AnrWatcher(
     private fun emitAnrEvent(stackTrace: Array<StackTraceElement>) {
         @Suppress("DEPRECATION")
         val id = mainThread.threadIdCompat
-        val attributesBuilder =
-            Attributes
-                .builder()
-                .put(THREAD_ID, id)
-                .put(THREAD_NAME, mainThread.name)
-                .put(EXCEPTION_STACKTRACE, stackTraceToString(stackTrace))
+        val stackTraceString = stackTraceToString(stackTrace)
+        val extractedAttributes =
+            additionalExtractors.map { it.extract(Context.current(), stackTrace) }
 
-        for (extractor in additionalExtractors) {
-            val extractedAttributes = extractor.extract(Context.current(), stackTrace)
-            attributesBuilder.putAll(extractedAttributes)
+        DeviceAnrEvent().emit(anrLogger) {
+            setLongAttribute(THREAD_ID, id)
+            setStringAttribute(THREAD_NAME, mainThread.name)
+            setStringAttribute(EXCEPTION_STACKTRACE, stackTraceString)
+            extractedAttributes.forEach { setAll(it) }
         }
-
-        DeviceAnrEvent().emit(anrLogger, attributesBuilder.build())
     }
 
     private fun stackTraceToString(stackTrace: Array<StackTraceElement>): String {
@@ -106,5 +107,22 @@ internal class AnrWatcher(
             stackTraceString.append(stackTraceElement).append("\n")
         }
         return stackTraceString.toString()
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun AttributesMutator.setAll(attributes: Attributes) {
+    attributes.forEach { key, value ->
+        when (key.type) {
+            AttributeType.STRING -> setStringAttribute(key.key, value as String)
+            AttributeType.BOOLEAN -> setBooleanAttribute(key.key, value as Boolean)
+            AttributeType.LONG -> setLongAttribute(key.key, value as Long)
+            AttributeType.DOUBLE -> setDoubleAttribute(key.key, value as Double)
+            AttributeType.STRING_ARRAY -> setStringListAttribute(key.key, value as List<String>)
+            AttributeType.BOOLEAN_ARRAY -> setBooleanListAttribute(key.key, value as List<Boolean>)
+            AttributeType.LONG_ARRAY -> setLongListAttribute(key.key, value as List<Long>)
+            AttributeType.DOUBLE_ARRAY -> setDoubleListAttribute(key.key, value as List<Double>)
+            else -> Unit
+        }
     }
 }
