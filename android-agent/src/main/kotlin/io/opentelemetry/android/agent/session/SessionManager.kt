@@ -54,10 +54,8 @@ internal class SessionManager(
     // Lookup still creates or rotates a session, but never extends an existing session's inactivity.
     override fun getSessionId(): String = updateSession(recordUserInteraction = false) ?: invalidSession.id
 
-    override fun peekSessionId(): String? {
-        val current = session
-        return if (sessionHasExpired(current)) null else current.id
-    }
+    // Under the lock, so a rotation cannot pair the old session with the new session's timeout.
+    override fun peekSessionId(): String? = synchronized(lock) { session.takeUnless { sessionHasExpired(it) }?.id }
 
     override fun recordUserInteraction() {
         val current = session

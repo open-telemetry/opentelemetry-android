@@ -523,6 +523,58 @@ internal class SessionManagerTest {
         verify(exactly = 1) { timeoutHandler.bump() }
     }
 
+    @Test
+    fun `peek does not pair an expired session with a rotation's timeout`() {
+        var timedOut = false
+        val peekChecking = CountDownLatch(1)
+        val rotated = CountDownLatch(1)
+        var peekThread: Thread? = null
+        every { timeoutHandler.hasTimedOut() } answers { timedOut }
+        val testClock = TestClock.create()
+        // The expiry check reads the clock before the timeout. Pause peek there.
+        val clock =
+            object : Clock {
+                override fun now(): Long {
+                    if (Thread.currentThread() === peekThread) {
+                        peekChecking.countDown()
+                        // A rotation can only finish here if peek does not hold the manager lock.
+                        rotated.await(500, TimeUnit.MILLISECONDS)
+                    }
+                    return testClock.now()
+                }
+
+                override fun nanoTime(): Long = testClock.nanoTime()
+            }
+        val sessionManager =
+            SessionManager(
+                clock,
+                timeoutHandler = timeoutHandler,
+                maxSessionLifetime = MAX_SESSION_LIFETIME.hours,
+            )
+        val expiredId = sessionManager.getSessionId()
+        timedOut = true
+        every { timeoutHandler.bump() } answers {
+            timedOut = false
+            rotated.countDown()
+        }
+
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val peeked =
+                executor.submit<String?> {
+                    peekThread = Thread.currentThread()
+                    sessionManager.peekSessionId()
+                }
+            assertThat(peekChecking.await(5, TimeUnit.SECONDS)).isTrue()
+            val newId = sessionManager.getSessionId()
+
+            assertThat(peeked.get(5, TimeUnit.SECONDS)).isNull()
+            assertThat(newId).isNotEqualTo(expiredId)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     private fun addSessionIdsAcrossThreads(params: AddSessionIdsParameters) {
         repeat(params.numThreads) {
             params.executor.submit {
