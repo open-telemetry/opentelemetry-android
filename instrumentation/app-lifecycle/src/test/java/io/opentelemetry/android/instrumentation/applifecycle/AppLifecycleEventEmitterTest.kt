@@ -140,6 +140,33 @@ class AppLifecycleEventEmitterTest {
     }
 
     @Test
+    fun `a missed activity stays counted while another starts and stops`() {
+        val emitter = emitter()
+        val other = mockk<Activity>(relaxed = true)
+        emitter.start(visible = true)
+        // A translucent activity opens and closes over the one that was started before install.
+        emitter.onActivityStarted(other)
+        emitter.onActivityStopped(other)
+
+        assertThat(states()).containsExactly("foreground")
+        emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground", "background")
+    }
+
+    @Test
+    fun `navigating away from a missed activity is not a change`() {
+        val emitter = emitter()
+        val other = mockk<Activity>(relaxed = true)
+        emitter.start(visible = true)
+        emitter.onActivityStarted(other)
+        emitter.onActivityStopped(activity)
+
+        assertThat(states()).containsExactly("foreground")
+        emitter.onActivityStopped(other)
+        assertThat(states()).containsExactly("foreground", "background")
+    }
+
+    @Test
     fun `an activity seen before start is not counted twice`() {
         val emitter = emitter()
         emitter.onActivityStarted(activity)

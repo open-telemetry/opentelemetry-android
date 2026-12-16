@@ -45,7 +45,8 @@ internal class AppLifecycleEventEmitter(
     // Weak keys: an activity that never reports its stop (process teardown) is not leaked.
     private val started: MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
 
-    // An activity that was already started when the emitter started, so its start was missed.
+    // An activity that was already started when the emitter started, so its start was missed. It
+    // stays counted until a stop the emitter did not see the start of, whatever starts meanwhile.
     private var untrackedStarted = 0
     private var isStarted = false
     private var lastState: AndroidAppStateValues? = null
@@ -71,8 +72,6 @@ internal class AppLifecycleEventEmitter(
 
     override fun onActivityStarted(activity: Activity) {
         synchronized(lock) {
-            // The missed activity, whichever it was, is covered by this start from now on.
-            untrackedStarted = 0
             started.add(activity)
             if (isStarted) emitLocked(AndroidAppStateValues.FOREGROUND)
         }
