@@ -76,11 +76,11 @@ internal class SessionConfigurationTest {
         val otelConfig = OpenTelemetryConfiguration(clock = FakeClock(), instrumentationLoader = loader)
 
         otelConfig.session { includeSessionId = false }
-        assertEquals(false, appLifecycle.includeSessionId)
+        assertThat(appLifecycle.includeSessionId).isFalse()
         otelConfig.session { includeSessionId = true }
-        assertEquals(true, appLifecycle.includeSessionId)
+        assertThat(appLifecycle.includeSessionId).isTrue()
         otelConfig.disableSessionId()
-        assertEquals(false, appLifecycle.includeSessionId)
+        assertThat(appLifecycle.includeSessionId).isFalse()
     }
 
     @Test

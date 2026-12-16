@@ -9,10 +9,12 @@ import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.android.session.PassiveSessionProvider
@@ -86,7 +88,8 @@ class AppLifecycleInstrumentation : AndroidInstrumentation {
                 // Not a foreground service: that runs without a started activity.
                 info.importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
                     info.importance == RunningAppProcessInfo.IMPORTANCE_VISIBLE
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Couldn't read the process importance; treating it as not visible", e)
                 false
             }
         }
