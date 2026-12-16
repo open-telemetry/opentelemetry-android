@@ -12,6 +12,8 @@ import android.os.Looper
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.internal.PassiveSessionProvider
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.semconv.events.AppVitalsEvent.Companion.APP_VITALS_EVENT_NAME
 import io.opentelemetry.api.logs.Severity
 import io.opentelemetry.sdk.logs.LogRecordProcessor
@@ -20,6 +22,7 @@ import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit.NANOSECONDS
+import io.opentelemetry.context.Context as OtelContext
 
 internal const val VITALS_SCOPE = "io.opentelemetry.vitals"
 
@@ -73,19 +76,21 @@ class VitalsInstrumentation : AndroidInstrumentation {
         val application = context as? Application ?: context.applicationContext as? Application ?: return
         val logger = openTelemetryRum.openTelemetry.logsBridge.get(VITALS_SCOPE)
         val clock = openTelemetryRum.androidClock
+        val sessions = openTelemetryRum.sessionProvider as? PassiveSessionProvider
         val periodic =
             PeriodicVitals(
                 processReader = SystemProcessReader(),
                 scheduler = scheduler.value,
                 interval = periodicEventInterval.toNanos(),
                 memoryDelay = MEMORY_DELAY.toNanos(),
-                now = clock::now,
-            ) { attributes, timestamp ->
+                snapshot = { sessions?.snapshot() ?: SessionSnapshot(clock.now(), null) },
+            ) { attributes, sample ->
                 logger
                     .logRecordBuilder()
                     .setEventName(APP_VITALS_EVENT_NAME)
                     .setSeverity(Severity.INFO)
-                    .setTimestamp(timestamp, NANOSECONDS)
+                    .setTimestamp(sample.timestamp, NANOSECONDS)
+                    .setContext(OtelContext.current().with(SessionSnapshot.KEY, sample))
                     .setAllAttributes(attributes)
                     .emit()
             }

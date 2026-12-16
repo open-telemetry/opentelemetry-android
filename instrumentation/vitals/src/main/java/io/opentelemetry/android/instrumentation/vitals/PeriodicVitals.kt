@@ -5,6 +5,7 @@
 
 package io.opentelemetry.android.instrumentation.vitals
 
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_COUNT_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_MEMORY_BASIS_KEY
@@ -33,8 +34,8 @@ internal class PeriodicVitals(
     private val scheduler: ScheduledExecutorService,
     private val interval: Long,
     private val memoryDelay: Long,
-    private val now: () -> Long,
-    private val emit: (Attributes, Long) -> Unit,
+    private val snapshot: () -> SessionSnapshot,
+    private val emit: (Attributes, SessionSnapshot) -> Unit,
 ) : ApplicationStateListener {
     @Volatile
     private var stopped = false
@@ -81,21 +82,21 @@ internal class PeriodicVitals(
     private fun tick(visible: Long) {
         if (!isCurrent(visible)) return
         val end = processReader.sampleCpu()
-        val timestamp = now()
+        val windowEnd = snapshot()
         val cpu = CpuReading.between(windowStart, end, processReader.processorCount(), maximumWindow = 2 * interval)
         windowStart = end
         scheduleTick(visible)
-        emitIfCurrent(visible, cpu, timestamp)
+        emitIfCurrent(visible, cpu, windowEnd)
     }
 
     private fun emitIfCurrent(
         visible: Long,
         cpu: CpuReading?,
-        windowEnd: Long? = null,
+        windowEnd: SessionSnapshot? = null,
     ) {
         if (!isCurrent(visible)) return
         val memory = processReader.residentSetSize()
-        val timestamp = windowEnd ?: now()
+        val sample = windowEnd ?: snapshot()
         if (!isCurrent(visible) || (cpu == null && memory == null)) return
         val attributes = Attributes.builder()
         cpu?.let {
@@ -103,7 +104,7 @@ internal class PeriodicVitals(
             attributes.put(PROCESS_CPU_COUNT_KEY, it.processorCount.toLong())
         }
         memory?.let { attributes.put(PROCESS_MEMORY_USAGE_KEY, it).put(PROCESS_MEMORY_BASIS_KEY, "rss") }
-        emit(attributes.build(), timestamp)
+        emit(attributes.build(), sample)
     }
 
     private fun submit(task: () -> Unit) {

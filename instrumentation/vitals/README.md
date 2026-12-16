@@ -86,6 +86,6 @@ An event with no readings is skipped.
 After late installation, closing an activity can discard a window even if another remains visible.
 Sampling resumes after about a second if the app stays visible.
 
-With session IDs enabled, the event carries the active Android agent session ID without starting
-or extending a session. It omits the ID after expiry and with custom providers that only support
+With session IDs enabled, the event uses the session active at the window end or initial memory
+reading. It never starts or extends a session. It omits the ID after expiry and with providers that only support
 `getSessionId()`.

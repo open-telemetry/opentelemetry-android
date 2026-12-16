@@ -7,6 +7,7 @@ package io.opentelemetry.android.instrumentation.vitals
 
 import io.mockk.every
 import io.mockk.mockk
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_AVAILABLE_TIME_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_COUNT_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_USED_TIME_KEY
@@ -52,9 +53,14 @@ class PeriodicVitalsTest {
             }
         }
 
+    private var sessionId: String? = null
+    private val sampledSessions = mutableListOf<String?>()
     private val periodic =
-        PeriodicVitals(reader, scheduler, SECONDS.toNanos(30), SECONDS.toNanos(2), reader::now) { attributes, time ->
-            events += time to attributes
+        PeriodicVitals(reader, scheduler, SECONDS.toNanos(30), SECONDS.toNanos(2), {
+            SessionSnapshot(reader.now(), sessionId)
+        }) { attributes, sample ->
+            events += sample.timestamp to attributes
+            sampledSessions += sample.id
         }
 
     /** Runs due tasks while moving the clock forward, with the process [busy] of each second. */
@@ -151,6 +157,21 @@ class PeriodicVitalsTest {
         advance(60)
         assertThat(events).isEmpty()
         assertThat(reader.rssReads).isEqualTo(1)
+    }
+
+    @Test
+    fun `a rotation during the memory read cannot move a CPU window to a new session`() {
+        periodic.onApplicationForegrounded()
+        advance(2)
+        sessionId = "first"
+        reader.onRssRead = {
+            reader.advance(100)
+            sessionId = "second"
+        }
+        advance(58)
+
+        assertThat(sampledSessions).containsExactly(null, "first", "second")
+        assertThat(events[1].first).isEqualTo(SECONDS.toNanos(30))
     }
 
     @Test

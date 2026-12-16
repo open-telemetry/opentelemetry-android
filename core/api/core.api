@@ -224,10 +224,6 @@ public abstract interface class io/opentelemetry/android/instrumentation/Android
 	public abstract fun getByType (Ljava/lang/Class;)Lio/opentelemetry/android/instrumentation/AndroidInstrumentation;
 }
 
-public abstract interface class io/opentelemetry/android/internal/PassiveSessionProvider : io/opentelemetry/android/session/SessionProvider {
-	public abstract fun peekSessionId ()Ljava/lang/String;
-}
-
 public abstract interface class io/opentelemetry/android/internal/initialization/InitializationEvents {
 	public static final field Companion Lio/opentelemetry/android/internal/initialization/InitializationEvents$Companion;
 	public abstract fun anrMonitorInitialized ()V

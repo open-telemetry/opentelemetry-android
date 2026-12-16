@@ -8,9 +8,8 @@ package io.opentelemetry.android.internal.processors
 import io.mockk.MockKAnnotations
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
-import io.mockk.mockk
 import io.mockk.verify
-import io.opentelemetry.android.internal.PassiveSessionProvider
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.AttributeKey.stringKey
@@ -18,6 +17,10 @@ import io.opentelemetry.context.Context
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.SessionAttributes.SESSION_ID
 import io.opentelemetry.sdk.logs.ReadWriteLogRecord
+import io.opentelemetry.sdk.logs.SdkLoggerProvider
+import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
+import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -34,7 +37,6 @@ class SessionIdLogRecordAppenderTest {
     @BeforeEach
     fun setUp() {
         MockKAnnotations.init(this)
-        every { log.eventName } returns null
         every { sessionProvider.getSessionId() }.returns(SESSION_ID_VALUE)
         every { log.getAttribute(any<AttributeKey<String>>()) } returns null
         every { log.setAttribute(any<AttributeKey<String>>(), any<String>()) } returns log
@@ -50,21 +52,23 @@ class SessionIdLogRecordAppenderTest {
     }
 
     @Test
-    fun `only the vitals scope gets passive session attribution`() {
-        val provider = mockk<PassiveSessionProvider>()
-        every { log.eventName } returns "app.vitals"
-        every { log.instrumentationScopeInfo.name } returns "io.opentelemetry.vitals"
-        every { provider.peekSessionId() } returnsMany listOf("active", null)
-        val appender = SessionIdLogRecordAppender(provider)
-        appender.onEmit(Context.root(), log)
-        appender.onEmit(Context.root(), log)
-        SessionIdLogRecordAppender(sessionProvider).onEmit(Context.root(), log)
-        verify(exactly = 1) { log.setAttribute(stringKey(SESSION_ID), any<String>()) }
+    fun `uses the sampled session even if another session has started since`() {
+        val exporter = InMemoryLogRecordExporter.create()
+        val provider =
+            SdkLoggerProvider
+                .builder()
+                .addLogRecordProcessor(SessionIdLogRecordAppender(sessionProvider))
+                .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter))
+                .build()
+        provider.use {
+            val logger = it.get("io.opentelemetry.vitals")
+            for (sample in listOf(SessionSnapshot(10, "sampled"), SessionSnapshot(20, null))) {
+                logger.logRecordBuilder().setContext(Context.root().with(SessionSnapshot.KEY, sample)).emit()
+            }
+            assertThat(exporter.finishedLogRecordItems.map { record -> record.attributes.get(stringKey(SESSION_ID)) })
+                .containsExactly("sampled", null)
+        }
         verify(exactly = 0) { sessionProvider.getSessionId() }
-
-        every { log.instrumentationScopeInfo.name } returns "other"
-        SessionIdLogRecordAppender(sessionProvider).onEmit(Context.root(), log)
-        verify { log.setAttribute(stringKey(SESSION_ID), SESSION_ID_VALUE) }
     }
 
     @Test

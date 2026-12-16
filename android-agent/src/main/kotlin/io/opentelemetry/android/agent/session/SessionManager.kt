@@ -7,6 +7,7 @@ package io.opentelemetry.android.agent.session
 
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.internal.PassiveSessionProvider
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionPublisher
@@ -52,7 +53,11 @@ internal class SessionManager(
     // Lookup still creates or rotates a session, but never extends an existing session's inactivity.
     override fun getSessionId(): String = updateSession(recordUserInteraction = false) ?: invalidSession.id
 
-    override fun peekSessionId(): String? = synchronized(lock) { session.takeUnless(::sessionHasExpired)?.id }
+    override fun snapshot(): SessionSnapshot =
+        synchronized(lock) {
+            val now = clock.now()
+            SessionSnapshot(now, session.takeUnless { sessionHasExpired(it, now) }?.id)
+        }
 
     override fun recordUserInteraction() {
         val current = session
@@ -137,11 +142,14 @@ internal class SessionManager(
         return if (id.isEmpty()) invalidSession else SessionImpl(id, previous.startTimestamp)
     }
 
-    private fun sessionHasExpired(session: Session): Boolean {
+    private fun sessionHasExpired(
+        session: Session,
+        now: Long = clock.now(),
+    ): Boolean {
         if (session === invalidSession) {
             return true
         }
-        val elapsedTime = clock.now() - session.startTimestamp
+        val elapsedTime = now - session.startTimestamp
         return elapsedTime >= maxSessionLifetime.inWholeNanoseconds || timeoutHandler.hasTimedOut()
     }
 
