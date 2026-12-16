@@ -47,9 +47,11 @@ builder.addInstrumentation(vitals)
 | `process.cpu.available_time` | Elapsed seconds including sleep, times `Runtime.availableProcessors()` at the window end |
 | `process.memory.usage` | Resident set size in bytes, from `VmRSS` in `/proc/self/status` |
 
-These [development conventions](../../semconv/model/android/vitals.yaml) describe the whole
-process. One busy core out of eight gives a utilization of 0.125. Scheduling, throttling and time
-spent waiting for Binder can all affect this value. It cannot tell how much CPU a span used.
+The [development conventions](../../semconv/model/android/vitals.yaml) define these attributes.
+
+CPU utilization reflects the entire app process. One busy core out of eight gives a utilization
+of 0.125. A slow span can have low CPU utilization if it spends most of its time waiting.
+The reading cannot tell how much CPU the span itself used.
 
 ### Stamping
 
