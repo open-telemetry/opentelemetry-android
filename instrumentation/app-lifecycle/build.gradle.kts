@@ -26,7 +26,10 @@ android {
 dependencies {
     api(platform(libs.opentelemetry.platform.alpha)) // Required for sonatype publishing
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
+    implementation(project(":instrumentation:android-instrumentation"))
     implementation(project(":session"))
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.opentelemetry.semconv.kotlin)
     testImplementation(libs.opentelemetry.kotlin.compat)
 }
