@@ -14,6 +14,7 @@ internal class CpuReading(
     val utilization: Double get() = usedTime / availableTime
 
     companion object {
+        private const val CPU_RESOLUTION_NANOS = 1_000_000L
         private const val NANOS_PER_SECOND = 1_000_000_000.0
 
         /**
@@ -31,13 +32,16 @@ internal class CpuReading(
             if (end.cpuTime < start.cpuTime) return null
             val elapsed = end.time - start.time
             if (elapsed <= 0 || elapsed > maximumWindow) return null
-            val reading =
-                CpuReading(
-                    usedTime = (end.cpuTime - start.cpuTime) / NANOS_PER_SECOND,
-                    availableTime = elapsed / NANOS_PER_SECOND * processorCount,
-                    processorCount = processorCount,
-                )
-            return reading.takeIf { it.utilization in 0.0..1.0 }
+            val used = end.cpuTime - start.cpuTime
+            val available = elapsed.toDouble() * processorCount
+            // Android reports whole milliseconds for the process. Rounding the two samples
+            // can put a saturated window up to one millisecond over its capacity.
+            if (used > available + CPU_RESOLUTION_NANOS) return null
+            return CpuReading(
+                usedTime = minOf(used.toDouble(), available) / NANOS_PER_SECOND,
+                availableTime = available / NANOS_PER_SECOND,
+                processorCount = processorCount,
+            )
         }
     }
 }

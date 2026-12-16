@@ -24,6 +24,19 @@ class CpuReadingTest {
     }
 
     @Test
+    fun `allows only one millisecond of CPU counter rounding at full utilization`() {
+        val start = CpuSample(0, 0)
+        val end = CpuSample(1_000_200_000, 4_001_000_000)
+        val peak = CpuReading.between(start, end, 4, 60 * second)!!
+
+        assertThat(peak.availableTime).isEqualTo(4.0008)
+        assertThat(peak.usedTime).isEqualTo(peak.availableTime)
+        assertThat(peak.utilization).isEqualTo(1.0)
+        assertThat(CpuReading.between(start, CpuSample(second, 4_001_000_000), 4, 60 * second)).isNotNull()
+        assertThat(CpuReading.between(start, CpuSample(second - 1, 4_001_000_000), 4, 60 * second)).isNull()
+    }
+
+    @Test
     fun `reports an idle window as zero`() {
         val reading = CpuReading.between(CpuSample(0, 5), CpuSample(second, 5), 4, 60 * second)
 
