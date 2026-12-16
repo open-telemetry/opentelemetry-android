@@ -8,6 +8,7 @@ package io.opentelemetry.android.agent.session
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
+import io.opentelemetry.android.AndroidClock
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.sessions.SessionInstrumentation
@@ -46,6 +47,12 @@ class PreviousSessionEventsTest {
                 }
             }
         val clock = TestClock.create()
+        val androidClock =
+            object : AndroidClock {
+                override fun now(): Long = clock.now()
+
+                override fun nanoTime(): Long = clock.nanoTime()
+            }
         val manager = SessionManager(clock, storage, SessionIdTimeoutHandler(clock, 15.minutes), maxSessionLifetime = 4.hours)
         val exporter = InMemoryLogRecordExporter.create()
         val logger = SdkLoggerProvider.builder().addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter)).build()
@@ -53,7 +60,7 @@ class PreviousSessionEventsTest {
             val rum = mockk<OpenTelemetryRum>()
             every { rum.openTelemetry } returns sdk
             every { rum.sessionProvider } returns manager
-            every { rum.clock } returns clock
+            every { rum.androidClock } returns androidClock
             SessionInstrumentation().install(RuntimeEnvironment.getApplication(), rum)
             val first = manager.getSessionId()
             assertThat(exporter.finishedLogRecordItems.map { it.eventName }).containsExactly("session.start")
