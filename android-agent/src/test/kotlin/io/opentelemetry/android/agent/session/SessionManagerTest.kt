@@ -495,6 +495,34 @@ internal class SessionManagerTest {
         assertThat(thirdSessionId).isNotEqualTo(secondSessionId)
     }
 
+    @Test
+    fun `peek never starts, rotates or extends a session`() {
+        val clock = TestClock.create()
+        val observer = mockk<SessionObserver>(relaxed = true)
+        val sessionManager =
+            SessionManager(
+                clock,
+                timeoutHandler = timeoutHandler,
+                maxSessionLifetime = MAX_SESSION_LIFETIME.hours,
+            )
+        sessionManager.addObserver(observer)
+
+        assertThat(sessionManager.peekSessionId()).isNull()
+        verify(exactly = 0) { observer.onSessionStarted(any(), any()) }
+
+        val sessionId = sessionManager.getSessionId()
+        assertThat(sessionManager.peekSessionId()).isEqualTo(sessionId)
+
+        every { timeoutHandler.hasTimedOut() } returns true
+        assertThat(sessionManager.peekSessionId()).isNull()
+        every { timeoutHandler.hasTimedOut() } returns false
+
+        clock.advance(MAX_SESSION_LIFETIME, TimeUnit.HOURS)
+        assertThat(sessionManager.peekSessionId()).isNull()
+        verify(exactly = 1) { observer.onSessionStarted(any(), any()) }
+        verify(exactly = 1) { timeoutHandler.bump() }
+    }
+
     private fun addSessionIdsAcrossThreads(params: AddSessionIdsParameters) {
         repeat(params.numThreads) {
             params.executor.submit {
