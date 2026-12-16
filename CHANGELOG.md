@@ -4,7 +4,8 @@
 
 ### 📈 Enhancements
 
-- Add opt-in process CPU and memory readings on spans and logs.
+- Add opt-in process CPU and memory readings on spans and logs, with optional periodic
+  `app.vitals` events while the app is visible.
   ([#1142](https://github.com/open-telemetry/opentelemetry-android/issues/1142))
 
 - Add `grpcExport {}` to configure OTLP export over gRPC for traces, logs, and metrics, with

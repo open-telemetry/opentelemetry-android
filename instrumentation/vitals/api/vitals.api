@@ -4,6 +4,8 @@ public final class io/opentelemetry/android/instrumentation/vitals/VitalsInstrum
 	public final fun createSpanProcessor ()Lio/opentelemetry/sdk/trace/SpanProcessor;
 	public fun getName ()Ljava/lang/String;
 	public fun install (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
+	public final fun setPeriodicEventInterval (Ljava/time/Duration;)Lio/opentelemetry/android/instrumentation/vitals/VitalsInstrumentation;
+	public final fun setPeriodicEventsEnabled (Z)Lio/opentelemetry/android/instrumentation/vitals/VitalsInstrumentation;
 	public fun uninstall (Landroid/content/Context;Lio/opentelemetry/android/OpenTelemetryRum;)V
 }
 

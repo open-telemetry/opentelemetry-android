@@ -125,7 +125,12 @@ object OpenTelemetryRumInitializer {
         cfg: OpenTelemetryConfiguration,
         rumConfig: OtelRumConfig,
     ) {
-        val vitals = cfg.instrumentations.vitals.createInstrumentation() ?: return
+        val vitalsConfig = cfg.instrumentations.vitals
+        val vitals = vitalsConfig.createInstrumentation(rumConfig.loggingEnabled) ?: return
+        if (!vitalsConfig.isStampingEnabled) {
+            builder.addInstrumentation(vitals)
+            return
+        }
         builder.addInstrumentation(
             vitals,
             spanProcessor = if (rumConfig.tracingEnabled) vitals.createSpanProcessor() else null,

@@ -86,6 +86,21 @@ internal class SessionManagerTest {
     }
 
     @Test
+    fun `passive lookups neither start a session nor extend its inactivity deadline`() {
+        val clock = TestClock.create()
+        val handler = SessionIdTimeoutHandler(clock, 1.hours, userInactivityTimeout = 1.hours)
+        val manager = SessionManager(clock, timeoutHandler = handler, maxSessionLifetime = 4.hours)
+        assertThat(manager.peekSessionId()).isNull()
+        val id = manager.getSessionId()
+        clock.advance(59, TimeUnit.MINUTES)
+        assertThat(manager.peekSessionId()).isEqualTo(id)
+        clock.advance(1, TimeUnit.MINUTES)
+        assertThat(manager.peekSessionId()).isNull()
+        assertThat(manager.peekSessionId()).isNull()
+        assertThat(manager.getSessionId()).isNotEqualTo(id)
+    }
+
+    @Test
     fun valueSameUntil4Hours() {
         // Given
         val clock = TestClock.create()

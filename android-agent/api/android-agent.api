@@ -200,6 +200,9 @@ public final class io/opentelemetry/android/agent/dsl/instrumentation/SlowRender
 
 public final class io/opentelemetry/android/agent/dsl/instrumentation/VitalsConfiguration : io/opentelemetry/android/agent/dsl/instrumentation/CanBeEnabledAndDisabled {
 	public fun enabled (Z)V
+	public final fun periodicEventInterval-LRDsOJo (J)V
+	public final fun periodicEvents (Z)V
+	public final fun stampTelemetry (Z)V
 }
 
 public abstract interface class io/opentelemetry/android/agent/session/SessionStorage {

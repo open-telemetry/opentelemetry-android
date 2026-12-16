@@ -18,6 +18,7 @@ import io.opentelemetry.android.agent.FakeInstrumentationLoader
 import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(Incubating::class)
 class VitalsConfigurationTest {
@@ -73,10 +74,11 @@ class VitalsConfigurationTest {
     }
 
     @Test
-    fun `disabling turns off stamping`() {
+    fun `disabling turns off both parts`() {
         otelConfig.instrumentations {
             vitals {
                 enabled(true)
+                periodicEvents(true)
                 enabled(false)
             }
         }
@@ -93,9 +95,27 @@ class VitalsConfigurationTest {
             vitals { enabled(true) }
             suppressing("vitals")
         }
-        assertThat(vitals.createInstrumentation()).isNull()
+        assertThat(vitals.createInstrumentation(loggingEnabled = true)).isNull()
 
         otelConfig.instrumentations { vitals { enabled(true) } }
-        assertThat(vitals.createInstrumentation()).isNotNull()
+        assertThat(vitals.createInstrumentation(loggingEnabled = true)).isNotNull()
+    }
+
+    @Test
+    fun `periodic events alone need logging`() {
+        otelConfig.instrumentations {
+            vitals {
+                enabled(true)
+                stampTelemetry(false)
+                periodicEvents(true)
+                periodicEventInterval(10.seconds)
+            }
+        }
+
+        assertThat(vitals.createInstrumentation(loggingEnabled = true)).isNotNull()
+        assertThat(vitals.createInstrumentation(loggingEnabled = false)).isNull()
+        configure()
+        verify(exactly = 1) { builder.addInstrumentation(any()) }
+        verify(exactly = 0) { builder.addInstrumentation(any(), any(), any()) }
     }
 }

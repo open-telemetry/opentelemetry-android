@@ -51,6 +51,7 @@ class OtelDemoApplication : Application() {
                         }
                         vitals {
                             enabled(true)
+                            periodicEvents(true)
                         }
                     }
                 },

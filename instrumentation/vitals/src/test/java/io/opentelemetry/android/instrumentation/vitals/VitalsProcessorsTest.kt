@@ -6,9 +6,11 @@
 package io.opentelemetry.android.instrumentation.vitals
 
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_AVAILABLE_TIME_KEY
+import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_COUNT_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_USED_TIME_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_CPU_UTILIZATION_KEY
 import io.opentelemetry.android.semconv.ProcessAttributes.PROCESS_MEMORY_USAGE_KEY
+import io.opentelemetry.android.semconv.events.AppVitalsEvent.Companion.APP_VITALS_EVENT_NAME
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
 import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
@@ -58,6 +60,7 @@ class VitalsProcessorsTest {
         assertThat(plain.attributes.get(PROCESS_CPU_USED_TIME_KEY)).isEqualTo(0.4)
         assertThat(plain.attributes.get(PROCESS_CPU_AVAILABLE_TIME_KEY)).isEqualTo(4.0)
         assertThat(plain.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(100L * 1024 * 1024)
+        assertThat(plain.attributes.get(PROCESS_CPU_COUNT_KEY)).isNull()
         // A CPU attribute already there keeps the whole group off; memory is left alone.
         assertThat(preset.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isNull()
         assertThat(preset.attributes.get(PROCESS_CPU_USED_TIME_KEY)).isEqualTo(9.0)
@@ -110,7 +113,7 @@ class VitalsProcessorsTest {
                 .addLogRecordProcessor(VitalsLogRecordProcessor(manager))
                 .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter))
                 .build()
-                .get("test")
+                .get(VITALS_SCOPE)
 
         logger.logRecordBuilder().setBody("plain").emit()
         logger
@@ -128,6 +131,35 @@ class VitalsProcessorsTest {
         assertThat(preset.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(5L)
         assertThat(memoryOnly.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(7L)
         assertThat(memoryOnly.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.1)
+    }
+
+    @Test
+    fun `skips app vitals only from the periodic instrumentation`() {
+        val exporter = InMemoryLogRecordExporter.create()
+        val provider =
+            SdkLoggerProvider
+                .builder()
+                .addLogRecordProcessor(VitalsLogRecordProcessor(manager))
+                .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter))
+                .build()
+
+        provider
+            .get(VITALS_SCOPE)
+            .logRecordBuilder()
+            .setEventName(APP_VITALS_EVENT_NAME)
+            .setAttribute(PROCESS_MEMORY_USAGE_KEY, 5L)
+            .emit()
+
+        provider
+            .get("app")
+            .logRecordBuilder()
+            .setEventName(APP_VITALS_EVENT_NAME)
+            .emit()
+
+        val (vitals, appEvent) = exporter.finishedLogRecordItems
+        assertThat(appEvent.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isEqualTo(0.1)
+        assertThat(vitals.attributes.get(PROCESS_CPU_UTILIZATION_KEY)).isNull()
+        assertThat(vitals.attributes.get(PROCESS_MEMORY_USAGE_KEY)).isEqualTo(5L)
     }
 
     @Test

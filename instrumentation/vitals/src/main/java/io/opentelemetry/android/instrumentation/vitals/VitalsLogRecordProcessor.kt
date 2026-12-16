@@ -5,6 +5,7 @@
 
 package io.opentelemetry.android.instrumentation.vitals
 
+import io.opentelemetry.android.semconv.events.AppVitalsEvent.Companion.APP_VITALS_EVENT_NAME
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.logs.LogRecordProcessor
 import io.opentelemetry.sdk.logs.ReadWriteLogRecord
@@ -20,6 +21,8 @@ internal class VitalsLogRecordProcessor(
     ) {
         // Native crashes are replayed on the next launch, in a different process.
         if (logRecord.instrumentationScopeInfo.name == NATIVE_CRASH_SCOPE) return
+        // Missing readings on a periodic event are intentional.
+        if (logRecord.eventName == APP_VITALS_EVENT_NAME && logRecord.instrumentationScopeInfo.name == VITALS_SCOPE) return
         manager.stamp(
             has = { logRecord.getAttribute(it) != null },
             putCpu = logRecord::setAttribute,

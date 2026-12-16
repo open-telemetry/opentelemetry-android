@@ -6,9 +6,9 @@
 package io.opentelemetry.android.agent.session
 
 import io.opentelemetry.android.Incubating
+import io.opentelemetry.android.internal.PassiveSessionProvider
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
-import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.android.session.SessionPublisher
 import io.opentelemetry.sdk.common.Clock
 import java.util.concurrent.CopyOnWriteArrayList
@@ -22,7 +22,7 @@ internal class SessionManager(
     private val timeoutHandler: SessionIdTimeoutHandler,
     private val idGenerator: SessionIdGenerator = DefaultSessionIdGenerator(Random.Default),
     private val maxSessionLifetime: Duration,
-) : SessionProvider,
+) : PassiveSessionProvider,
     SessionPublisher,
     SessionUserInteractionRecorder {
     private val lock = Any()
@@ -51,6 +51,8 @@ internal class SessionManager(
 
     // Lookup still creates or rotates a session, but never extends an existing session's inactivity.
     override fun getSessionId(): String = updateSession(recordUserInteraction = false) ?: invalidSession.id
+
+    override fun peekSessionId(): String? = synchronized(lock) { session.takeUnless(::sessionHasExpired)?.id }
 
     override fun recordUserInteraction() {
         val current = session

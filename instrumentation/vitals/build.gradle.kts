@@ -23,5 +23,8 @@ dependencies {
     api(project(":instrumentation:android-instrumentation"))
     implementation(project(":agent-api"))
     implementation(project(":semconv"))
+    implementation(project(":services"))
+    implementation(libs.androidx.lifecycle.process)
     testImplementation(project(":test-common"))
+    testImplementation(libs.robolectric)
 }

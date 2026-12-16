@@ -19,8 +19,45 @@ groups:
         stability: development
         brief: Window duration in seconds times the number of processors available at its end.
         examples: [8.0]
+      - id: process.cpu.count
+        type: int
+        stability: development
+        brief: The number of processors used to calculate available CPU time.
+        examples: [4]
       - id: process.memory.usage
         type: int
         stability: development
         brief: The resident set size of the process in bytes.
         examples: [52428800]
+      - id: process.memory.basis
+        type: string
+        stability: development
+        brief: The measure of physical memory used for process.memory.usage.
+        examples: ["rss"]
+  - id: event.app.vitals
+    type: event
+    name: app.vitals
+    stability: development
+    brief: Process CPU use over a visible window and memory at its end.
+    note: >
+      Emitted at INFO while visible. A reading shortly after becoming visible or after
+      a delayed window longer than twice the interval carries only memory.
+    attributes:
+      - ref: process.cpu.utilization
+        requirement_level:
+          conditionally_required: If the window was measured.
+      - ref: process.cpu.used_time
+        requirement_level:
+          conditionally_required: If the window was measured.
+      - ref: process.cpu.available_time
+        requirement_level:
+          conditionally_required: If the window was measured.
+      - ref: process.cpu.count
+        requirement_level:
+          conditionally_required: If the window was measured.
+      - ref: process.memory.usage
+        requirement_level:
+          conditionally_required: If the memory was read.
+      - ref: process.memory.basis
+        requirement_level:
+          conditionally_required: If the memory was read.

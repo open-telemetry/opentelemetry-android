@@ -8,6 +8,7 @@ with `@OptIn(Incubating::class)` and enable vitals in the initializer.
 import android.content.Context
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(Incubating::class)
 fun initializeTelemetry(context: Context) {
@@ -15,11 +16,15 @@ fun initializeTelemetry(context: Context) {
         instrumentations {
             vitals {
                 enabled(true) // stamps spans and logs
+                periodicEvents(true) // optional, off by default
+                periodicEventInterval(30.seconds) // default
             }
         }
     }
 }
 ```
+
+Use `stampTelemetry(false)` for periodic events alone. The minimum interval is one second.
 
 ### Manual setup without the Android agent
 
@@ -44,12 +49,16 @@ builder.addInstrumentation(
 | `process.cpu.used_time` | Process user and system CPU seconds in the window, from `Process.getElapsedCpuTime()` |
 | `process.cpu.available_time` | Elapsed seconds including sleep, times `Runtime.availableProcessors()` at the window end |
 | `process.memory.usage` | Resident set size in bytes, from `VmRSS` in `/proc/self/status` |
+| `process.cpu.count` | Processor count on each periodic event that carries a CPU reading |
+| `process.memory.basis` | `rss` on each periodic event that carries a memory reading |
 
 The [development conventions](../../semconv/model/android/vitals.yaml) define these attributes.
 
 CPU utilization reflects the entire app process. One busy core out of eight gives a utilization
 of 0.125. A slow span can have low CPU utilization if it spends most of its time waiting.
 The reading cannot tell how much CPU the span itself used.
+
+Compare memory readings only when they use the same basis.
 
 ### Stamping
 
@@ -62,3 +71,18 @@ While a refresh is in progress, they can also reuse the last reading for up to a
 Native crash reports replayed on the next launch skip stamping because they describe an earlier process.
 Missing readings are omitted. Existing attributes are preserved. If any CPU attribute is
 already present, the processor skips the whole CPU group to keep the measurement consistent.
+
+### Periodic events
+
+While an activity is visible, the `io.opentelemetry.vitals` logger emits an INFO `app.vitals`
+event at the end of each independent window. It carries CPU for that window and memory at its
+end. A separate memory reading two seconds after becoming visible or installing in a visible
+app covers short visits.
+
+Hiding the app discards the window and any pending memory reading. Screen rotation alone
+keeps the window open. A window delayed beyond twice the interval carries only memory.
+An event with no readings is skipped.
+
+With session IDs enabled, the event carries the active Android agent session ID without starting
+or extending a session. It omits the ID after expiry and with custom providers that only support
+`getSessionId()`.
