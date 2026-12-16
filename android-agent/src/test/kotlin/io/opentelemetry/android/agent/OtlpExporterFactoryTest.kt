@@ -56,7 +56,8 @@ internal class OtlpExporterFactoryTest {
             if (grpc) {
                 server.protocols = listOf(Protocol.H2_PRIOR_KNOWLEDGE)
             }
-            repeat(6) {
+            // Two rounds of three signals, plus the final metrics export on SDK close.
+            repeat(7) {
                 server.enqueue(
                     if (grpc) {
                         MockResponse

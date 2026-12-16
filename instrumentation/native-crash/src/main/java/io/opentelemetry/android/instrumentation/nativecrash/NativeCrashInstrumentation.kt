@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-@file:OptIn(IncubatingApi::class)
+@file:OptIn(IncubatingApi::class, ExperimentalApi::class)
 
 package io.opentelemetry.android.instrumentation.nativecrash
 
@@ -23,13 +23,13 @@ import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryP
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryPhase.SNAPSHOT_READ
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryResult.COMPLETE
 import io.opentelemetry.android.instrumentation.nativecrash.NativeCrashRecoveryResult.RETRY_PENDING
+import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.android.semconv.internal.SemconvCompat.Companion.map
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionPublisher
-import io.opentelemetry.api.common.AttributeKey.stringKey
-import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.common.AttributesBuilder
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_MESSAGE
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_TYPE
@@ -47,7 +47,10 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Properties
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Entry point for replaying native crashes captured by a previous app process. */
 @AutoService(AndroidInstrumentation::class)
@@ -55,10 +58,12 @@ class NativeCrashInstrumentation internal constructor(
     private val storageFactory: (Context) -> NativeCrashStorage = { context ->
         NativeCrashStorage(File(context.filesDir, "opentelemetry/native-crash"))
     },
-    private val executor: Executor = Executors.newSingleThreadExecutor(),
+    private val executor: Executor = captureExecutor,
     private val signalHandlerInstaller: NativeSignalHandlerInstaller = JniNativeSignalHandlerInstaller(),
-    private val replayExecutor: Executor = Executors.newSingleThreadExecutor(),
+    private val replayExecutor: Executor = newSerialExecutor(),
 ) : AndroidInstrumentation {
+    private val installedObserver = AtomicReference<NativeCrashSessionObserver?>()
+
     override val name: String = "native-crash"
 
     override fun install(
@@ -66,7 +71,10 @@ class NativeCrashInstrumentation internal constructor(
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val applicationContext = context.applicationContext
+        val observer = NativeCrashSessionObserver(executor = executor)
+        installedObserver.getAndSet(observer)?.stop()
         executor.execute {
+            if (!observer.active) return@execute
             val storage =
                 try {
                     storageFactory(applicationContext)
@@ -74,7 +82,7 @@ class NativeCrashInstrumentation internal constructor(
                     Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to prepare native crash storage", error)
                     return@execute
                 }
-            installCapture(storage.currentStore, applicationContext, openTelemetryRum)
+            installCapture(storage.currentStore, applicationContext, openTelemetryRum, observer)
             replayExecutor.execute {
                 storage.replayPreviousCrashes { store ->
                     NativeCrashReporter(store, openTelemetryRum).replayPreviousCrash()
@@ -83,12 +91,21 @@ class NativeCrashInstrumentation internal constructor(
         }
     }
 
+    override fun uninstall(
+        context: Context,
+        openTelemetryRum: OpenTelemetryRum,
+    ) {
+        installedObserver.getAndSet(null)?.stop()
+    }
+
     private fun installCapture(
         store: NativeCrashStore,
         applicationContext: Context,
         openTelemetryRum: OpenTelemetryRum,
+        observer: NativeCrashSessionObserver,
     ) {
         val crashContext = applicationContext.currentCrashContext(openTelemetryRum)
+        if (!observer.active) return
         if (!store.writeContext(crashContext)) {
             Log.w(
                 RumConstants.OTEL_RUM_LOG_TAG,
@@ -96,15 +113,19 @@ class NativeCrashInstrumentation internal constructor(
             )
             return
         }
-
-        val sessionProvider = openTelemetryRum.sessionProvider
-        if (sessionProvider is SessionPublisher) {
-            sessionProvider.addObserver(NativeCrashSessionObserver(store, crashContext, executor))
-        }
-
-        if (!signalHandlerInstaller.install(store.crashRecordPath, store.crashSnapshotPath)) {
+        val provider = openTelemetryRum.sessionProvider
+        if (provider is SessionPublisher) observer.subscribe(provider, store, crashContext)
+        if (observer.active && !signalHandlerInstaller.install(store.crashRecordPath, store.crashSnapshotPath)) {
             Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to install native crash signal handler")
         }
+    }
+
+    private companion object {
+        // An old write already in progress must finish before the next install writes its context.
+        val captureExecutor = newSerialExecutor()
+
+        // Drain the queue in order, then let the worker exit rather than keeping an idle thread.
+        fun newSerialExecutor(): Executor = ThreadPoolExecutor(0, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
     }
 }
 
@@ -149,16 +170,70 @@ internal fun prepareCrashRecordDirectory(crashRecordPath: File): Boolean {
 }
 
 internal class NativeCrashSessionObserver(
-    private val store: NativeCrashStore,
-    private val crashContext: NativeCrashContext,
+    private var store: NativeCrashStore? = null,
+    private var crashContext: NativeCrashContext? = null,
     private val executor: Executor,
 ) : SessionObserver {
+    @Volatile var active = true
+        private set
+    private var publisher: SessionPublisher? = null
+
+    fun subscribe(
+        provider: SessionPublisher,
+        store: NativeCrashStore,
+        context: NativeCrashContext,
+    ) {
+        synchronized(this) {
+            if (!active) return
+            this.store = store
+            crashContext = context
+        }
+        try {
+            provider.addObserver(this)
+        } catch (error: RuntimeException) {
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to subscribe to native crash session changes", error)
+        }
+        synchronized(this) {
+            if (active) {
+                publisher = provider
+                return
+            }
+        }
+        // Uninstall ran while addObserver was in progress.
+        removeFrom(provider)
+    }
+
+    fun stop() {
+        val registered =
+            synchronized(this) {
+                active = false
+                store = null
+                crashContext = null
+                publisher.also { publisher = null }
+            }
+        if (registered != null) removeFrom(registered)
+    }
+
+    private fun removeFrom(registered: SessionPublisher) {
+        try {
+            registered.removeObserver(this)
+        } catch (_: IncompatibleClassChangeError) {
+            // Session 1.9.0 has no removeObserver. Any retained callback is already inactive.
+        } catch (error: RuntimeException) {
+            Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to remove native crash session observer", error)
+        }
+    }
+
+    @Synchronized
     override fun onSessionStarted(
         newSession: Session,
         previousSession: Session,
     ) {
+        val target = store ?: return
+        val context = crashContext ?: return
+        val id = newSession.id
         executor.execute {
-            store.writeContext(crashContext.copy(sessionId = newSession.id))
+            if (active) target.writeContext(context.copy(sessionId = id))
         }
     }
 
@@ -256,26 +331,28 @@ internal class NativeCrashReporter(
         crashContext: NativeCrashContext?,
         snapshot: NativeCrashSnapshot?,
     ) {
-        val attributes = Attributes.builder()
-        attributes.put(stringKey(EXCEPTION_TYPE), record.signalName)
-        attributes.put(
-            stringKey(EXCEPTION_MESSAGE),
-            "Native crash signal ${record.signalName} (${record.signalNumber})",
-        )
-        snapshot
-            ?.let(::recoverFrames)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { attributes.put(stringKey(EXCEPTION_STACKTRACE), it.toStackTrace(snapshot.architecture)) }
-        crashContext?.addTo(attributes)
+        val stackTrace =
+            snapshot
+                ?.let(::recoverFrames)
+                ?.takeIf { it.isNotEmpty() }
+                ?.toStackTrace(snapshot.architecture)
 
-        openTelemetryRum.openTelemetry.logsBridge
-            .loggerBuilder("io.opentelemetry.native-crash")
-            .build()
-            .logRecordBuilder()
-            .setEventName(map("app.crash"))
-            .setTimestamp(record.timestamp)
-            .setAllAttributes(attributes.build())
-            .emit()
+        openTelemetryRum.openTelemetryKotlin.loggerProvider
+            .getLogger("io.opentelemetry.native-crash")
+            .emit(
+                eventName = map("app.crash"),
+                timestamp = record.timestamp.toEpochNanos(),
+            ) {
+                setStringAttribute(EXCEPTION_TYPE, record.signalName)
+                setStringAttribute(
+                    EXCEPTION_MESSAGE,
+                    "Native crash signal ${record.signalName} (${record.signalNumber})",
+                )
+                stackTrace?.let { setStringAttribute(EXCEPTION_STACKTRACE, it) }
+                crashContext?.addTo(this)
+                // Legacy markers have no session field. New markers describe the instant of the signal.
+                record.sessionId?.let { setStringAttribute(SESSION_ID, it) }
+            }
     }
 
     private fun recoverFrames(snapshot: NativeCrashSnapshot): List<NativeCrashFrame> =
@@ -619,6 +696,7 @@ internal class FileNativeCrashStore(
             NativeCrashRecord(
                 signalNumber = signalNumber,
                 timestamp = timestamp,
+                sessionId = getProperty(SESSION_ID),
             )
         }.getOrNull()
     }
@@ -735,6 +813,7 @@ internal class FileNativeCrashStore(
 internal data class NativeCrashRecord(
     val signalNumber: Int,
     val timestamp: Instant,
+    val sessionId: String? = null,
 ) {
     val signalName: String =
         when (signalNumber) {
@@ -761,7 +840,7 @@ internal data class NativeCrashContext(
             osName == null &&
             osVersion == null
 
-    fun addTo(attributes: AttributesBuilder) {
+    fun addTo(attributes: AttributesMutator) {
         attributes.putIfNotNull(SESSION_ID, sessionId)
         attributes.putIfNotNull(SERVICE_VERSION, serviceVersion)
         attributes.putIfNotNull(OS_NAME, osName)
@@ -779,11 +858,11 @@ private fun Context.currentCrashContext(openTelemetryRum: OpenTelemetryRum): Nat
     )
 }
 
-private fun AttributesBuilder.putIfNotNull(
+private fun AttributesMutator.putIfNotNull(
     key: String,
     value: String?,
 ) {
-    value?.takeIf { it.isNotBlank() }?.let { put(stringKey(key), it) }
+    value?.takeIf { it.isNotBlank() }?.let { setStringAttribute(key, it) }
 }
 
 private fun Properties.setIfNotNull(
@@ -803,3 +882,5 @@ private fun File.readProperties(): Properties =
 private const val NANOS_PER_SECOND = 1_000_000_000L
 
 private fun Long.toInstant(): Instant = Instant.ofEpochSecond(Math.floorDiv(this, NANOS_PER_SECOND), Math.floorMod(this, NANOS_PER_SECOND))
+
+private fun Instant.toEpochNanos(): Long = epochSecond * NANOS_PER_SECOND + nano

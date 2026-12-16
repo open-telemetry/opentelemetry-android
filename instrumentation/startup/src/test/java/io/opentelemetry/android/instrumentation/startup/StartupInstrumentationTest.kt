@@ -18,7 +18,6 @@ import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.internal.initialization.InitializationEvents
 import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -75,6 +74,6 @@ class StartupInstrumentationTest {
         mockk<OpenTelemetryRum> {
             every { openTelemetry } returns otelTesting.openTelemetry
             every { sessionProvider } returns mockk()
-            every { clock } returns Clock.getDefault()
+            every { androidClock } returns TestAndroidClock
         }
 }

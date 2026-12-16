@@ -41,7 +41,6 @@ import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_Y
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_ID
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_WIDGET_NAME
 import io.opentelemetry.kotlin.semconv.IncubatingApi
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
@@ -89,7 +88,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -167,7 +166,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -239,7 +238,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -302,7 +301,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -343,7 +342,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -412,7 +411,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -483,7 +482,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -552,7 +551,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -622,7 +621,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -684,7 +683,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -758,7 +757,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -849,7 +848,7 @@ class ViewClickInstrumentationTest {
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
                 every { sessionProvider } returns mockk<SessionProvider>()
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         val callbackCapturingSlot = slot<ViewClickActivityCallback>()
@@ -929,5 +928,139 @@ class ViewClickInstrumentationTest {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    @Test
+    fun overlapping_activity_pause_does_not_stop_tracking_active_window() {
+        val windowA = mockk<Window>()
+        val callbackA = mockk<Callback>()
+        var currentCallbackA: Callback = callbackA
+        every { windowA.callback } answers { currentCallbackA }
+        every { windowA.callback = any() } answers { currentCallbackA = firstArg() }
+
+        val windowB = mockk<Window>()
+        val callbackB = mockk<Callback>()
+        var currentCallbackB: Callback = callbackB
+        every { windowB.callback } answers { currentCallbackB }
+        every { windowB.callback = any() } answers { currentCallbackB = firstArg() }
+
+        val activityA =
+            mockk<Activity> {
+                every { window } returns windowA
+            }
+        val activityB =
+            mockk<Activity> {
+                every { window } returns windowB
+            }
+
+        val generator =
+            ViewClickEventGenerator(
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
+                        .loggerProvider
+                        .getLogger("test"),
+            )
+        val activityCallback = ViewClickActivityCallback(generator)
+
+        activityCallback.onActivityResumed(activityA)
+        assertThat(currentCallbackA).isInstanceOf(WindowCallbackWrapper::class.java)
+
+        activityCallback.onActivityResumed(activityB)
+        assertThat(currentCallbackA).isSameAs(callbackA)
+        assertThat(currentCallbackB).isInstanceOf(WindowCallbackWrapper::class.java)
+
+        activityCallback.onActivityPaused(activityA)
+        assertThat(currentCallbackA).isSameAs(callbackA)
+        assertThat(currentCallbackB).isInstanceOf(WindowCallbackWrapper::class.java)
+
+        activityCallback.onActivityPaused(activityB)
+        assertThat(currentCallbackB).isSameAs(callbackB)
+    }
+
+    @Test
+    fun start_tracking_does_not_double_wrap_existing_window_callback() {
+        var currentCallback: Callback = callback
+        every { window.callback } answers { currentCallback }
+        every { window.callback = any() } answers { currentCallback = firstArg() }
+
+        val generator =
+            ViewClickEventGenerator(
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
+                        .loggerProvider
+                        .getLogger("test"),
+            )
+
+        generator.startTracking(window)
+        val firstWrapper = currentCallback
+        assertThat(firstWrapper).isInstanceOf(WindowCallbackWrapper::class.java)
+
+        generator.startTracking(window)
+        assertThat(currentCallback).isSameAs(firstWrapper)
+        assertThat((currentCallback as WindowCallbackWrapper).unwrap()).isSameAs(callback)
+
+        generator.stopTracking(window)
+        assertThat(currentCallback).isSameAs(callback)
+    }
+
+    @Test
+    fun stop_tracking_different_window_does_not_stop_active_window() {
+        var currentCallbackA: Callback = callback
+        every { window.callback } answers { currentCallbackA }
+        every { window.callback = any() } answers { currentCallbackA = firstArg() }
+
+        val otherWindow = mockk<Window>()
+        val otherCallback = mockk<Callback>()
+        every { otherWindow.callback } returns otherCallback
+
+        val generator =
+            ViewClickEventGenerator(
+                eventLogger =
+                    openTelemetryRule.openTelemetryKotlin
+                        .loggerProvider
+                        .getLogger("test"),
+            )
+
+        generator.startTracking(window)
+        generator.stopTracking(otherWindow)
+
+        assertThat(currentCallbackA).isInstanceOf(WindowCallbackWrapper::class.java)
+    }
+
+    @Test
+    fun start_tracking_replaces_wrapper_owned_by_different_generator() {
+        var currentCallback: Callback = callback
+        every { window.callback } answers { currentCallback }
+        every { window.callback = any() } answers { currentCallback = firstArg() }
+
+        val kotlinLogger =
+            openTelemetryRule.openTelemetryKotlin
+                .loggerProvider
+                .getLogger("test")
+        val oldGenerator =
+            ViewClickEventGenerator(
+                eventLogger = kotlinLogger,
+            )
+        val newGenerator =
+            ViewClickEventGenerator(
+                eventLogger = kotlinLogger,
+            )
+
+        val staleWrapper = WindowCallbackWrapper(callback, oldGenerator)
+        currentCallback = staleWrapper
+
+        newGenerator.startTracking(window)
+
+        assertThat(currentCallback).isInstanceOf(WindowCallbackWrapper::class.java)
+        val activeWrapper = currentCallback as WindowCallbackWrapper
+        assertThat(activeWrapper).isNotSameAs(staleWrapper)
+        assertThat(activeWrapper.isOwnedBy(newGenerator)).isTrue()
+        assertThat(activeWrapper.unwrap()).isSameAs(callback)
+
+        oldGenerator.stopTracking(window)
+        assertThat(currentCallback).isSameAs(activeWrapper)
+
+        newGenerator.stopTracking(window)
+        assertThat(currentCallback).isSameAs(callback)
     }
 }

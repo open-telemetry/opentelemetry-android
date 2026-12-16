@@ -14,7 +14,6 @@ import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.test.common.openTelemetryKotlin
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
 import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
@@ -60,7 +59,7 @@ class NavigationEmitterTest {
         val rum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
-                every { clock } returns Clock.getDefault()
+                every { androidClock } returns TestAndroidClock
             }
 
         NavigationEmitter(rum).onNavigation("home")
