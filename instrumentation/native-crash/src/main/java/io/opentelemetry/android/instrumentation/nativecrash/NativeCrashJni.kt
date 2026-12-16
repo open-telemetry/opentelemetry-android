@@ -6,11 +6,6 @@
 package io.opentelemetry.android.instrumentation.nativecrash
 
 internal object NativeCrashJni {
-    fun installForPaths(
-        crashRecordPath: String,
-        crashSnapshotPath: String,
-    ): Boolean = configureCapture(crashRecordPath, crashSnapshotPath, null)
-
     // With no paths, only the session changes. A null seed on install uses the legacy marker format.
     @JvmStatic external fun configureCapture(
         crashRecordPath: String?,

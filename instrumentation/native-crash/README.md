@@ -63,6 +63,11 @@ are replayed in place; they are never moved or overwritten by new capture.
 Shutting down the SDK stops its session observer and skips capture setup that is still queued.
 Late callbacks cannot overwrite the saved session of a replacement SDK in the same process.
 
+Only the most recently installed SDK controls native crash capture. It updates the handler when
+the session changes, even while the context write is pending. Shutting down that SDK does not
+reactivate an earlier one. An installed handler then records an empty session ID. If neither SDK
+has started its queued setup, capture and replay wait for the next install.
+
 At most eight previous launch directories are replayed per startup, newest first. Older directories
 are pruned, so prolonged crash loops can discard the oldest pending reports. An I/O failure can leave
 files for a later cleanup attempt. The active directory is never replayed or pruned.
@@ -72,7 +77,7 @@ files for a later cleanup attempt. The active directory is never replayed or pru
 Native stack capture is not included. Recovery only consumes a snapshot written by a compatible
 future signal handler. Symbol upload and symbolication are downstream concerns.
 
-Crashes that happen before native crash instrumentation finishes initialization are not recorded.
+On a new process launch, crashes before the native signal handler is installed are not recorded.
 
 Recovery records a process-durable delivery claim before handing the event to OpenTelemetry. A
 claimed crash is never emitted again, so replay is at most once and the event may be lost if the
