@@ -42,6 +42,20 @@ class VitalsVisibilityTest {
     }
 
     @Test
+    fun `install during delayed process stop followed by a quick reopen does not leave a phantom activity`() {
+        visibility.onStart(mockk())
+        visibility.onActivityStarted(activity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1800))
+        visibility.onActivityStopped(activity)
+        // The two-second memory event would fire before the delayed process stop.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        verify(exactly = 1) { listener.onApplicationBackgrounded() }
+        visibility.onStop(mockk())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        verify(exactly = 1) { listener.onApplicationForegrounded() }
+    }
+
+    @Test
     fun `late install with two visible activities resumes sampling when only one stops`() {
         val other = mockk<Activity>(relaxed = true)
         visibility.onStart(mockk())
@@ -116,15 +130,16 @@ class VitalsVisibilityTest {
     }
 
     @Test
-    fun `closing a translucent activity leaves the activity visible at install on screen`() {
+    fun `closing a translucent activity resumes sampling if the original activity stays visible`() {
         val overlay = mockk<Activity>(relaxed = true)
         visibility.onStart(mockk())
         visibility.onActivityStarted(overlay)
         visibility.onActivityStopped(overlay)
-        verify(exactly = 0) { listener.onApplicationBackgrounded() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        verify(exactly = 2) { listener.onApplicationForegrounded() }
 
         visibility.onActivityStopped(activity)
-        verify(exactly = 1) { listener.onApplicationBackgrounded() }
+        verify(exactly = 2) { listener.onApplicationBackgrounded() }
     }
 
     @Test

@@ -83,7 +83,7 @@ Hiding the app discards the window and any pending memory reading. Screen rotati
 keeps the window open. A window delayed beyond twice the interval carries only memory.
 An event with no readings is skipped.
 
-If several activities are already visible at installation, closing one can discard a window.
+After late installation, closing an activity can discard a window even if another remains visible.
 Sampling resumes after about a second if the app stays visible.
 
 With session IDs enabled, the event carries the active Android agent session ID without starting

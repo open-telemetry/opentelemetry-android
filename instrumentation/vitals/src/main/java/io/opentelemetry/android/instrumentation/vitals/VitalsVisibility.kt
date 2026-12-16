@@ -23,40 +23,33 @@ internal class VitalsVisibility(
     DefaultingActivityLifecycleCallbacks {
     private val handler = Handler(Looper.getMainLooper())
     private var missedStarts = false
-    private val recheck =
-        Runnable {
-            started = 1
-            show()
-        }
-    private var started = 0
+    private val recheck = Runnable { show() }
+    private val started = mutableSetOf<Activity>()
     private var visible = false
 
     override fun onStart(owner: LifecycleOwner) {
-        // Registration can miss an activity's start. Process START guarantees at least one
-        // started activity, but cannot tell us how many were already visible in multi-window mode.
-        if (started == 0) {
-            missedStarts = true
-            started = 1
-        }
+        // A replayed START can mean several visible activities or a pending process STOP.
+        // Count only starts we actually observed so a quick reopen cannot leave a phantom activity.
+        missedStarts = started.isEmpty()
         show()
     }
 
     override fun onStop(owner: LifecycleOwner) {
         cancelRecheck()
         missedStarts = false
-        started = 0
+        started.clear()
         hide()
     }
 
     override fun onActivityStarted(activity: Activity) {
         cancelRecheck()
-        started++
+        started.add(activity)
         show()
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (started > 0) started--
-        if (started != 0 || activity.isChangingConfigurations) return
+        started.remove(activity)
+        if (started.isNotEmpty() || activity.isChangingConfigurations) return
         hide()
         if (missedStarts) {
             // Drop the uncertain window immediately. If no process STOP follows AndroidX's
