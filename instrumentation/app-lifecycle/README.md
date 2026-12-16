@@ -34,6 +34,7 @@ previous event, so events in the same millisecond keep their order.
 
 Only the starting state and `foreground` may start a new session. With the agent's session manager,
 `background` carries the current session's `session.id` and is dropped if that session has expired.
+With `includeSessionId = false`, `background` is always sent, without a `session.id`.
 
 ## Installation
 

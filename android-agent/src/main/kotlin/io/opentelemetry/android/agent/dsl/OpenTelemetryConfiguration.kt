@@ -49,7 +49,7 @@ class OpenTelemetryConfiguration internal constructor(
 
     private var exportSelection: ExportSelection = ExportSelection.DefaultHttp
 
-    internal val sessionConfig = SessionConfiguration(rumConfig)
+    internal val sessionConfig = SessionConfiguration(rumConfig, instrumentationLoader)
     internal val samplerConfig = SamplerConfiguration()
     internal val instrumentations = InstrumentationConfiguration(rumConfig, instrumentationLoader)
 
@@ -193,7 +193,7 @@ class OpenTelemetryConfiguration internal constructor(
      * `SessionIdRatioBasedSampler` will still include `session.id`.
      */
     fun disableSessionId() {
-        rumConfig.disableSessionId()
+        sessionConfig.includeSessionId = false
     }
 
     /**

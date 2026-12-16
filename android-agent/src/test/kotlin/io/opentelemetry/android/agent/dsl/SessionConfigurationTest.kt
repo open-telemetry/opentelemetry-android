@@ -8,6 +8,9 @@ package io.opentelemetry.android.agent.dsl
 import io.mockk.mockk
 import io.opentelemetry.android.agent.FakeClock
 import io.opentelemetry.android.agent.FakeInstrumentationLoader
+import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
+import io.opentelemetry.android.instrumentation.applifecycle.AppLifecycleInstrumentation
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
@@ -57,6 +60,27 @@ internal class SessionConfigurationTest {
         }
         assertEquals(true, otelConfig.sessionConfig.includeSessionId)
         assertEquals(true, otelConfig.rumConfig.shouldIncludeSessionId())
+    }
+
+    @Test
+    fun testIncludeSessionIdReachesAppLifecycle() {
+        val appLifecycle = AppLifecycleInstrumentation()
+        val loader =
+            object : AndroidInstrumentationLoader {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : AndroidInstrumentation> getByType(type: Class<out T>): T? =
+                    if (type == AppLifecycleInstrumentation::class.java) appLifecycle as T else null
+
+                override fun getAll(): Collection<AndroidInstrumentation> = listOf(appLifecycle)
+            }
+        val otelConfig = OpenTelemetryConfiguration(clock = FakeClock(), instrumentationLoader = loader)
+
+        otelConfig.session { includeSessionId = false }
+        assertEquals(false, appLifecycle.includeSessionId)
+        otelConfig.session { includeSessionId = true }
+        assertEquals(true, appLifecycle.includeSessionId)
+        otelConfig.disableSessionId()
+        assertEquals(false, appLifecycle.includeSessionId)
     }
 
     @Test

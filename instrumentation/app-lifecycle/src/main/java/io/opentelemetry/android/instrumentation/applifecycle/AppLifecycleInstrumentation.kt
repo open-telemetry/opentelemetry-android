@@ -40,6 +40,13 @@ class AppLifecycleInstrumentation : AndroidInstrumentation {
         started && hasVisibleImportance()
     }
 
+    /**
+     * Whether `background` carries the current session's `session.id`, and is dropped when there is
+     * no live session. The android agent sets this from its `includeSessionId` session setting. When
+     * false, `background` is always sent, without a `session.id`. Set it before install.
+     */
+    var includeSessionId: Boolean = true
+
     override val name: String = "app_lifecycle"
 
     override fun install(
@@ -55,7 +62,7 @@ class AppLifecycleInstrumentation : AndroidInstrumentation {
             AppLifecycleEventEmitter(
                 logger,
                 openTelemetryRum.androidClock,
-                openTelemetryRum.sessionProvider as? PassiveSessionProvider,
+                if (includeSessionId) openTelemetryRum.sessionProvider as? PassiveSessionProvider else null,
             )
         (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(newEmitter)
         newEmitter.start(isProcessVisible())

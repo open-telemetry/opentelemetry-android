@@ -121,6 +121,33 @@ class AppLifecycleInstrumentationTest {
     }
 
     @Test
+    fun `without session IDs background is sent without one`() {
+        val sessionProvider = mockk<SessionProvider>(moreInterfaces = arrayOf(PassiveSessionProvider::class))
+        every { (sessionProvider as PassiveSessionProvider).peekSessionId() } returns null
+        every { rum.sessionProvider } returns sessionProvider
+        val activity = mockk<Activity>(relaxed = true)
+        val callbacks = slot<ActivityLifecycleCallbacks>()
+        AppLifecycleInstrumentation()
+            .apply {
+                isProcessVisible = { false }
+                includeSessionId = false
+            }.install(app, rum)
+        verify { app.registerActivityLifecycleCallbacks(capture(callbacks)) }
+
+        callbacks.captured.onActivityStarted(activity)
+        callbacks.captured.onActivityStopped(activity)
+        every { (sessionProvider as PassiveSessionProvider).peekSessionId() } returns "live-session"
+        callbacks.captured.onActivityStarted(activity)
+        callbacks.captured.onActivityStopped(activity)
+
+        val records = otelTesting.logRecords
+        assertThat(records.map { it.attributes.get(stringKey("android.app.state")) })
+            .containsExactly("created", "foreground", "background", "foreground", "background")
+        assertThat(records.mapNotNull { it.attributes.get(stringKey("session.id")) }).isEmpty()
+        verify(exactly = 0) { (sessionProvider as PassiveSessionProvider).peekSessionId() }
+    }
+
+    @Test
     fun `install and uninstall work without an Application context`() {
         val context = mockk<Context>()
         every { context.applicationContext } returns mockk<Context>()
