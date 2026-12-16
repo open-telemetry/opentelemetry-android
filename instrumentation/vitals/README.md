@@ -29,13 +29,11 @@ can stop the background worker on shutdown.
 
 ```kotlin
 val vitals = VitalsInstrumentation()
-builder.addInstrumentation(vitals)
-    .registerTracerProviderCustomizer { traces, _ ->
-        traces.addSpanProcessor(vitals.createSpanProcessor())
-    }
-    .registerLoggerProviderCustomizer { logs, _ ->
-        logs.addLogRecordProcessorFirst(vitals.createLogRecordProcessor())
-    }
+builder.addInstrumentation(
+    vitals,
+    spanProcessor = vitals.createSpanProcessor(),
+    logRecordProcessor = vitals.createLogRecordProcessor(),
+)
 ```
 
 ## Readings

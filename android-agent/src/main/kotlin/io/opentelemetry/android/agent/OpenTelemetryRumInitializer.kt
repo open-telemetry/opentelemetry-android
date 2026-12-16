@@ -126,18 +126,11 @@ object OpenTelemetryRumInitializer {
         rumConfig: OtelRumConfig,
     ) {
         val vitals = cfg.instrumentations.vitals.createInstrumentation() ?: return
-        if (rumConfig.tracingEnabled) {
-            builder.registerTracerProviderCustomizer { tracerProviderBuilder, _ ->
-                tracerProviderBuilder.addSpanProcessor(vitals.createSpanProcessor())
-            }
-        }
-        if (rumConfig.loggingEnabled) {
-            // First, so the readings are on the record before the batch processor queues it.
-            builder.registerLoggerProviderCustomizer { loggerProviderBuilder, _ ->
-                loggerProviderBuilder.addLogRecordProcessorFirst(vitals.createLogRecordProcessor())
-            }
-        }
-        builder.addInstrumentation(vitals)
+        builder.addInstrumentation(
+            vitals,
+            spanProcessor = if (rumConfig.tracingEnabled) vitals.createSpanProcessor() else null,
+            logRecordProcessor = if (rumConfig.loggingEnabled) vitals.createLogRecordProcessor() else null,
+        )
     }
 
     private fun createSpanExporter(config: ResolvedExportConfiguration): SpanExporter =

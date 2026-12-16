@@ -71,6 +71,7 @@ import io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder
+import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import io.opentelemetry.sdk.trace.samplers.Sampler
@@ -116,6 +117,9 @@ class OpenTelemetryRumBuilder internal constructor(
         mutableListOf()
     private val instrumentations: MutableList<AndroidInstrumentation> =
         mutableListOf()
+
+    private val instrumentationSpanProcessors = mutableListOf<SpanProcessor>()
+    private val instrumentationLogProcessors = mutableListOf<LogRecordProcessor>()
 
     val instrumentationLoader: AndroidInstrumentationLoader = AndroidInstrumentationLoaderImpl()
 
@@ -270,6 +274,20 @@ class OpenTelemetryRumBuilder internal constructor(
     fun addInstrumentation(instrumentation: AndroidInstrumentation): OpenTelemetryRumBuilder {
         instrumentations.add(instrumentation)
         return this
+    }
+
+    /**
+     * Registers an instrumentation and its optional processors. They see session and global
+     * attributes before adding their own readings. Logs are processed before batching.
+     */
+    fun addInstrumentation(
+        instrumentation: AndroidInstrumentation,
+        spanProcessor: SpanProcessor?,
+        logRecordProcessor: LogRecordProcessor?,
+    ): OpenTelemetryRumBuilder {
+        spanProcessor?.let(instrumentationSpanProcessors::add)
+        logRecordProcessor?.let(instrumentationLogProcessors::add)
+        return addInstrumentation(instrumentation)
     }
 
     /**
@@ -754,6 +772,7 @@ class OpenTelemetryRumBuilder internal constructor(
         for (customizer in tracerProviderCustomizers) {
             tracerProviderBuilder = customizer(tracerProviderBuilder, context)
         }
+        instrumentationSpanProcessors.forEach(tracerProviderBuilder::addSpanProcessor)
         return tracerProviderBuilder.build().also {
             // Configure before publishing the provider, after all sampler customizers have run.
             sessionIdAppender?.preserveExistingSessionId = it.sampler !== defaultSampler
@@ -781,6 +800,7 @@ class OpenTelemetryRumBuilder internal constructor(
                 config.getGlobalAttributesSupplier(),
             ),
         )
+        instrumentationLogProcessors.forEach(loggerProviderBuilder::addLogRecordProcessor)
         val batchLogsProcessor: LogRecordProcessor =
             BatchLogRecordProcessor.builder(logsExporter).build()
         loggerProviderBuilder.addLogRecordProcessor(

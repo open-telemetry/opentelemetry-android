@@ -5,21 +5,17 @@
 
 package io.opentelemetry.android.agent.dsl
 
-import android.content.Context
 import android.os.Process
 import android.os.SystemClock
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.OpenTelemetryRumBuilder
 import io.opentelemetry.android.agent.FakeClock
 import io.opentelemetry.android.agent.FakeInstrumentationLoader
 import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
-import io.opentelemetry.sdk.logs.SdkLoggerProviderBuilder
-import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -32,23 +28,22 @@ class VitalsConfigurationTest {
         )
     private val vitals get() = otelConfig.instrumentations.vitals
 
-    private val tracerCustomizers = mutableListOf<(SdkTracerProviderBuilder, Context) -> SdkTracerProviderBuilder>()
-    private val loggerCustomizers = mutableListOf<(SdkLoggerProviderBuilder, Context) -> SdkLoggerProviderBuilder>()
-    private val builder =
-        mockk<OpenTelemetryRumBuilder>(relaxed = true) {
-            every { registerTracerProviderCustomizer(capture(tracerCustomizers)) } returns this
-            every { registerLoggerProviderCustomizer(capture(loggerCustomizers)) } returns this
-        }
+    private val builder = mockk<OpenTelemetryRumBuilder>(relaxed = true)
 
-    private fun configure() = OpenTelemetryRumInitializer.configureVitals(builder, otelConfig, otelConfig.rumConfig)
+    private fun configure() {
+        mockkStatic(SystemClock::class, Process::class) {
+            every { SystemClock.elapsedRealtimeNanos() } returns 0
+            every { Process.getElapsedCpuTime() } returns 0
+            OpenTelemetryRumInitializer.configureVitals(builder, otelConfig, otelConfig.rumConfig)
+        }
+    }
 
     @Test
     fun `is off by default`() {
         configure()
 
         verify(exactly = 0) { builder.addInstrumentation(any()) }
-        assertThat(tracerCustomizers).isEmpty()
-        assertThat(loggerCustomizers).isEmpty()
+        verify(exactly = 0) { builder.addInstrumentation(any(), any(), any()) }
     }
 
     @Test
@@ -57,8 +52,7 @@ class VitalsConfigurationTest {
         otelConfig.instrumentations { vitals { enabled(true) } }
         configure()
 
-        assertThat(tracerCustomizers).isEmpty()
-        assertThat(loggerCustomizers).hasSize(1)
+        verify { builder.addInstrumentation(any(), null, any()) }
     }
 
     @Test
@@ -67,28 +61,15 @@ class VitalsConfigurationTest {
         otelConfig.instrumentations { vitals { enabled(true) } }
         configure()
 
-        assertThat(tracerCustomizers).hasSize(1)
-        assertThat(loggerCustomizers).isEmpty()
+        verify { builder.addInstrumentation(any(), any(), null) }
     }
 
     @Test
-    fun `stamps spans and log records once enabled, adding the log processor first`() {
+    fun `registers both processors when enabled`() {
         otelConfig.instrumentations { vitals { enabled(true) } }
         configure()
 
-        verify { builder.addInstrumentation(any()) }
-        // Creating a processor takes the first CPU sample.
-        mockkStatic(SystemClock::class, Process::class)
-        every { SystemClock.elapsedRealtimeNanos() } returns 0
-        every { Process.getElapsedCpuTime() } returns 0
-        val tracerProviderBuilder = mockk<SdkTracerProviderBuilder>(relaxed = true)
-        tracerCustomizers.single()(tracerProviderBuilder, mockk())
-        verify { tracerProviderBuilder.addSpanProcessor(any()) }
-        val loggerProviderBuilder = mockk<SdkLoggerProviderBuilder>(relaxed = true)
-        loggerCustomizers.single()(loggerProviderBuilder, mockk())
-        verify { loggerProviderBuilder.addLogRecordProcessorFirst(any()) }
-        verify(exactly = 0) { loggerProviderBuilder.addLogRecordProcessor(any()) }
-        unmockkStatic(SystemClock::class, Process::class)
+        verify { builder.addInstrumentation(any(), any(), any()) }
     }
 
     @Test
@@ -102,7 +83,7 @@ class VitalsConfigurationTest {
         configure()
 
         verify(exactly = 0) { builder.addInstrumentation(any()) }
-        assertThat(tracerCustomizers).isEmpty()
+        verify(exactly = 0) { builder.addInstrumentation(any(), any(), any()) }
         assertThat(otelConfig.rumConfig.isSuppressed("vitals")).isTrue()
     }
 
