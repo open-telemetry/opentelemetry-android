@@ -31,8 +31,9 @@ import java.util.WeakHashMap
  * Each event is at least 1 ms after the previous one, so events that happen in the same
  * millisecond keep their order.
  *
- * Only `foreground` may start a session. `background` is passive: with a [PassiveSessionProvider]
- * it carries the current session's ID, or is dropped when there is no live session.
+ * Only the starting state (`created` or `foreground`) and `foreground` may start a session.
+ * `background` is passive: with a [PassiveSessionProvider] it carries the current session's ID, or
+ * is dropped when there is no live session.
  */
 @OptIn(IncubatingApi::class)
 internal class AppLifecycleEventEmitter(
