@@ -28,6 +28,14 @@ import okio.ByteString
 class WebsocketListenerWrapper(
     private val delegate: WebSocketListener,
 ) : WebSocketListener() {
+    override fun onClosing(
+        webSocket: WebSocket,
+        code: Int,
+        reason: String,
+    ) {
+        delegate.onClosing(webSocket, code, reason)
+    }
+
     override fun onClosed(
         webSocket: WebSocket,
         code: Int,
