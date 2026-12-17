@@ -148,6 +148,91 @@ internal class HttpUrlReplacementsTest {
     }
 
     @Test
+    fun `response body reads refresh the idle timeout only when bytes are consumed`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/download")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.inputStream } returns ByteArrayInputStream(byteArrayOf(0, 1, 2, 3))
+
+        val stream = checkNotNull(HttpUrlReplacements.replacementForInputStream(connection))
+        stream.use {
+            every { SystemClock.uptimeMillis() } returns 1800L
+            assertThat(it.read()).isZero()
+            harvestAt(2600)
+            assertThat(otelTesting.spans).isEmpty()
+
+            assertThat(it.read(ByteArray(1))).isEqualTo(1)
+            harvestAt(3400)
+            assertThat(otelTesting.spans).isEmpty()
+
+            assertThat(it.read(ByteArray(2), 1, 1)).isEqualTo(1)
+            harvestAt(4200)
+            assertThat(otelTesting.spans).isEmpty()
+
+            assertThat(it.read(ByteArray(0))).isZero()
+            harvestAt(4500)
+            assertThat(otelTesting.spans).hasSize(1)
+        }
+        assertThat(otelTesting.spans).hasSize(1)
+    }
+
+    @Test
+    fun `idle harvester leaves a stream active if a read finishes while it gets the response code`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/error")
+        every { connection.requestMethod } returns "GET"
+        every { connection.errorStream } returns ByteArrayInputStream(byteArrayOf(1, 2))
+
+        val stream = checkNotNull(HttpUrlReplacements.replacementForErrorStream(connection))
+        stream.use {
+            assertThat(it.read()).isEqualTo(1)
+            every { connection.responseCode } answers {
+                assertThat(stream.read()).isEqualTo(2)
+                400
+            } andThen 400
+
+            harvestAt(3000)
+            assertThat(otelTesting.spans).isEmpty()
+            assertThat(it.read()).isEqualTo(-1)
+            assertThat(otelTesting.spans).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `a late stream read cannot refresh or end a replacement span`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/reuse")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.inputStream } returns ByteArrayInputStream(byteArrayOf(1, 2))
+
+        val stream = checkNotNull(HttpUrlReplacements.replacementForInputStream(connection))
+        try {
+            stream.use {
+                assertThat(it.read()).isEqualTo(1)
+                harvestAt(3000)
+                assertThat(otelTesting.spans).hasSize(1)
+
+                HttpUrlReplacements.replacementForResponseCode(connection)
+                every { SystemClock.uptimeMillis() } returns 3800L
+                assertThat(it.read()).isEqualTo(2)
+                assertThat(it.read()).isEqualTo(-1)
+            }
+            assertThat(otelTesting.spans).hasSize(1)
+            harvestAt(4500)
+            assertThat(otelTesting.spans).hasSize(2)
+        } finally {
+            HttpUrlReplacements.replacementForDisconnect(connection)
+        }
+    }
+
+    private fun harvestAt(uptimeMs: Long) {
+        every { SystemClock.uptimeMillis() } returns uptimeMs
+        HttpUrlReplacements.reportIdleConnectionsOlderThan(1000)
+    }
+
+    @Test
     fun `concurrent disconnect and harvester end span only once`() {
         val onEndCalls = AtomicInteger(0)
         val firstEndEntered = CountDownLatch(1)

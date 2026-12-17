@@ -16,10 +16,10 @@ import io.opentelemetry.instrumentation.library.httpurlconnection.internal.Reque
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URLConnection
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -54,7 +54,7 @@ object HttpUrlReplacements {
             throw exception
         }
 
-        updateLastSeenTime(connection)
+        activeURLConnections[connection]?.recordActivity(markHarvestable = false)
         // connect() does not read anything from connection so request not harvestable yet (to be
         // reported if left idle).
     }
@@ -208,11 +208,12 @@ object HttpUrlReplacements {
 
         startTracingAtFirstConnection(connection)
 
+        val info = activeURLConnections[connection]
         val inputStream: InputStream?
         try {
             inputStream = connection.getInputStream()
         } catch (exception: IOException) {
-            reportWithThrowable(connection, exception)
+            reportWithThrowable(connection, exception, info)
             throw exception
         }
 
@@ -220,20 +221,21 @@ object HttpUrlReplacements {
             return inputStream
         }
 
-        return InstrumentedInputStream(connection, inputStream)
+        return InstrumentedInputStream(connection, inputStream, info)
     }
 
     @JvmStatic
     fun replacementForErrorStream(connection: HttpURLConnection): InputStream? {
         startTracingAtFirstConnection(connection)
 
+        val info = activeURLConnections[connection]
         val errorStream = connection.errorStream
 
         if (errorStream == null) {
             return errorStream
         }
 
-        return InstrumentedInputStream(connection, errorStream)
+        return InstrumentedInputStream(connection, errorStream, info)
     }
 
     private fun <T> replace(
@@ -244,8 +246,7 @@ object HttpUrlReplacements {
 
         val result: T = resultProvider()
 
-        updateLastSeenTime(connection)
-        markHarvestable(connection)
+        activeURLConnections[connection]?.recordActivity()
 
         return result
     }
@@ -272,10 +273,7 @@ object HttpUrlReplacements {
             throw exception
         }
 
-        updateLastSeenTime(connection)
-        if (shouldMarkHarvestable) {
-            markHarvestable(connection)
-        }
+        activeURLConnections[connection]?.recordActivity(shouldMarkHarvestable)
 
         return result
     }
@@ -283,20 +281,22 @@ object HttpUrlReplacements {
     private fun reportWithThrowable(
         connection: URLConnection,
         exception: IOException,
+        info: HttpURLConnectionInfo? = activeURLConnections[connection],
     ) {
-        val info = activeURLConnections[connection] ?: return
+        if (info == null) return
         endTracing(connection, info, UNKNOWN_RESPONSE_CODE, exception)
     }
 
     private fun reportWithResponseCode(
         connection: HttpURLConnection,
         info: HttpURLConnectionInfo? = activeURLConnections[connection],
+        idleBefore: Long? = null,
     ) {
-        if (info == null || info.reported.get()) {
+        if (info == null || info.reported) {
             return
         }
         try {
-            endTracing(connection, info, connection.getResponseCode(), null)
+            endTracing(connection, info, connection.getResponseCode(), null, idleBefore)
         } catch (exception: IOException) {
             logger.log(
                 Level.FINE,
@@ -315,8 +315,9 @@ object HttpUrlReplacements {
         info: HttpURLConnectionInfo,
         responseCode: Int,
         error: Throwable?,
+        idleBefore: Long? = null,
     ) {
-        if (info.reported.compareAndSet(false, true)) {
+        if (info.tryReport(idleBefore)) {
             try {
                 httpURLInstrumenter?.end(info.context, connection, responseCode, error)
             } finally {
@@ -369,20 +370,6 @@ object HttpUrlReplacements {
             .inject(context, connection, RequestPropertySetter)
     }
 
-    private fun updateLastSeenTime(connection: URLConnection) {
-        val info = activeURLConnections[connection]
-        if (info != null && !info.reported.get()) {
-            info.lastSeenTime = SystemClock.uptimeMillis()
-        }
-    }
-
-    private fun markHarvestable(connection: URLConnection) {
-        val info = activeURLConnections[connection]
-        if (info != null && !info.reported.get()) {
-            info.harvestable = true
-        }
-    }
-
     @RequiresApi(Build.VERSION_CODES.N)
     private fun getContentLengthLong(connection: URLConnection): Long = connection.contentLengthLong
 
@@ -394,11 +381,11 @@ object HttpUrlReplacements {
     ): Long = connection.getHeaderFieldLong(name, default)
 
     fun reportIdleConnectionsOlderThan(timeInterval: Long) {
-        val timeNow = SystemClock.uptimeMillis()
+        val idleBefore = SystemClock.uptimeMillis() - timeInterval
         for (connection in activeURLConnections.keys) {
             val info = activeURLConnections[connection]
-            if (connection is HttpURLConnection && info != null && info.isIdleAndUnreported(timeNow, timeInterval)) {
-                reportWithResponseCode(connection, info)
+            if (connection is HttpURLConnection && info != null && info.isIdleAndUnreported(idleBefore)) {
+                reportWithResponseCode(connection, info, idleBefore)
             }
         }
     }
@@ -406,78 +393,82 @@ object HttpUrlReplacements {
     internal class HttpURLConnectionInfo(
         val context: Context,
     ) {
-        @Volatile
-        var lastSeenTime: Long = SystemClock.uptimeMillis()
-        val reported = AtomicBoolean(false)
+        private var lastSeenTime = SystemClock.uptimeMillis()
+        private var harvestable = false
 
         @Volatile
-        var harvestable = false
+        var reported = false
+            private set
 
-        fun isIdleAndUnreported(
-            timeNow: Long,
-            timeInterval: Long,
-        ): Boolean = harvestable && !reported.get() && (lastSeenTime + timeInterval) < timeNow
+        @Synchronized
+        fun recordActivity(
+            markHarvestable: Boolean = true,
+            refreshTimeout: Boolean = true,
+        ) {
+            if (reported) return
+            if (refreshTimeout) lastSeenTime = SystemClock.uptimeMillis()
+            if (markHarvestable) harvestable = true
+        }
+
+        @Synchronized
+        fun isIdleAndUnreported(idleBefore: Long): Boolean = harvestable && !reported && lastSeenTime < idleBefore
+
+        @Synchronized
+        fun tryReport(idleBefore: Long?): Boolean {
+            // A stream read can finish while the harvester is fetching the response code.
+            if (reported || (idleBefore != null && lastSeenTime >= idleBefore)) {
+                return false
+            }
+            reported = true
+            return true
+        }
     }
 
     private class InstrumentedInputStream(
-        private val connection: URLConnection,
+        private val connection: HttpURLConnection,
         private val inputStream: InputStream,
+        info: HttpURLConnectionInfo?,
     ) : InputStream() {
-        @Throws(IOException::class)
-        override fun read(): Int {
-            val res: Int
-            try {
-                res = inputStream.read()
-            } catch (exception: IOException) {
-                reportWithThrowable(connection, exception)
-                throw exception
-            }
-            reportIfDoneOrMarkHarvestable(res)
-            return res
-        }
+        // A late read belongs to the original span, even if a new one now uses the connection.
+        private val owner = WeakReference(info)
 
         @Throws(IOException::class)
-        override fun read(b: ByteArray): Int {
-            val res: Int
-            try {
-                res = inputStream.read(b)
-            } catch (exception: IOException) {
-                reportWithThrowable(connection, exception)
-                throw exception
-            }
-            reportIfDoneOrMarkHarvestable(res)
-            return res
-        }
+        override fun read(): Int = readAndReport(singleByte = true) { inputStream.read() }
+
+        @Throws(IOException::class)
+        override fun read(b: ByteArray): Int = readAndReport { inputStream.read(b) }
 
         @Throws(IOException::class)
         override fun read(
             b: ByteArray,
             off: Int,
             len: Int,
-        ): Int {
-            val res: Int
-            try {
-                res = inputStream.read(b, off, len)
-            } catch (exception: IOException) {
-                reportWithThrowable(connection, exception)
-                throw exception
-            }
-            reportIfDoneOrMarkHarvestable(res)
-            return res
-        }
+        ): Int = readAndReport { inputStream.read(b, off, len) }
 
         @Throws(IOException::class)
         override fun close() {
-            (connection as? HttpURLConnection)?.let { reportWithResponseCode(it) }
+            reportWithResponseCode(connection, owner.get())
             inputStream.close()
         }
 
-        fun reportIfDoneOrMarkHarvestable(result: Int) {
+        private inline fun readAndReport(
+            singleByte: Boolean = false,
+            read: () -> Int,
+        ): Int {
+            val result =
+                try {
+                    read()
+                } catch (exception: IOException) {
+                    reportWithThrowable(connection, exception, owner.get())
+                    throw exception
+                }
             if (result == -1) {
-                (connection as? HttpURLConnection)?.let { reportWithResponseCode(it) }
+                reportWithResponseCode(connection, owner.get())
             } else {
-                markHarvestable(connection)
+                // Zero is data for read(), but a buffer read of zero bytes makes no progress.
+                owner.get()?.recordActivity(refreshTimeout = singleByte || result > 0)
             }
+            return result
         }
     }
 }
