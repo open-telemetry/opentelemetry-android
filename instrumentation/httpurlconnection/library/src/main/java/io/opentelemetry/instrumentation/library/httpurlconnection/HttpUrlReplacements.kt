@@ -384,7 +384,7 @@ object HttpUrlReplacements {
         val idleBefore = SystemClock.uptimeMillis() - timeInterval
         for (connection in activeURLConnections.keys) {
             val info = activeURLConnections[connection]
-            if (connection is HttpURLConnection && info != null && info.isIdleAndUnreported(idleBefore)) {
+            if (connection is HttpURLConnection && info != null && info.canReport(idleBefore)) {
                 reportWithResponseCode(connection, info, idleBefore)
             }
         }
@@ -395,6 +395,7 @@ object HttpUrlReplacements {
     ) {
         private var lastSeenTime = SystemClock.uptimeMillis()
         private var harvestable = false
+        private var readsInProgress = 0
 
         @Volatile
         var reported = false
@@ -411,14 +412,26 @@ object HttpUrlReplacements {
         }
 
         @Synchronized
-        fun isIdleAndUnreported(idleBefore: Long): Boolean = harvestable && !reported && lastSeenTime < idleBefore
+        fun beginRead() {
+            readsInProgress++
+        }
+
+        @Synchronized
+        fun endRead() {
+            readsInProgress--
+        }
+
+        @Synchronized
+        fun canReport(idleBefore: Long?): Boolean {
+            if (reported) return false
+            // Only idle harvesting waits for reads. EOF, close, disconnect and failures still end the span.
+            return idleBefore == null || (harvestable && readsInProgress == 0 && lastSeenTime < idleBefore)
+        }
 
         @Synchronized
         fun tryReport(idleBefore: Long?): Boolean {
-            // A stream read can finish while the harvester is fetching the response code.
-            if (reported || (idleBefore != null && lastSeenTime >= idleBefore)) {
-                return false
-            }
+            // A read can start or finish while the harvester fetches the response code.
+            if (!canReport(idleBefore)) return false
             reported = true
             return true
         }
@@ -455,20 +468,23 @@ object HttpUrlReplacements {
             singleByte: Boolean = false,
             read: () -> Int,
         ): Int {
-            val result =
-                try {
-                    read()
-                } catch (exception: IOException) {
-                    reportWithThrowable(connection, exception, owner.get())
-                    throw exception
+            val info = owner.get() ?: return read()
+            info.beginRead()
+            try {
+                val result = read()
+                if (result == -1) {
+                    reportWithResponseCode(connection, info)
+                } else {
+                    // Zero is data for read(), but a buffer read of zero bytes makes no progress.
+                    info.recordActivity(refreshTimeout = singleByte || result > 0)
                 }
-            if (result == -1) {
-                reportWithResponseCode(connection, owner.get())
-            } else {
-                // Zero is data for read(), but a buffer read of zero bytes makes no progress.
-                owner.get()?.recordActivity(refreshTimeout = singleByte || result > 0)
+                return result
+            } catch (exception: IOException) {
+                reportWithThrowable(connection, exception, info)
+                throw exception
+            } finally {
+                info.endRead()
             }
-            return result
         }
     }
 }

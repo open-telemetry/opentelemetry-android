@@ -124,6 +124,7 @@ Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(instrumentat
 
 - `instrumentation.getReportIdleConnectionRunnable()` is the API to get the runnable.
 - By default, connections inactive for 10000ms are reported. To optionally change the connection inactivity timeout call `instrumentation.setConnectionInactivityTimeoutMs(customTimeoutValue)` API as shown in above code snippet.
+- The harvester skips a connection while a response body read is in progress. To limit how long a read can wait for data, set a nonzero read timeout with `URLConnection.setReadTimeout`.
 - It is efficient to run the harvester thread at the same time interval as the connection inactivity timeout used to identify the connections to be reported. `instrumentation.getReportIdleConnectionInterval()` is the API to get the same connection inactivity timeout interval (milliseconds) you have configured or the default value of 10000ms if not configured.
 
 #### Other Optional Configurations
