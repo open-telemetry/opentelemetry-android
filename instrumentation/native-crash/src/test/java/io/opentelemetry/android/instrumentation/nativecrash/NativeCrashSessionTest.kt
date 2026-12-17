@@ -32,8 +32,20 @@ class NativeCrashSessionTest {
     private val storage by lazy { NativeCrashStorage(tempDir) }
     private val tasks = ArrayDeque<Runnable>()
 
+    private val markers = mutableListOf<String>()
+    private val handler =
+        mockk<NativeSignalHandlerInstaller> {
+            every { isInstalled } answers { markers.isNotEmpty() }
+            every { prepare(any()) } returns true
+            every { install(any(), any()) } answers {
+                markers += secondArg<String?>().orEmpty()
+                true
+            }
+            every { updateSession(any()) } answers { markers += firstArg<String>() }
+        }
+
     private fun sdk(executor: Executor = Executor(tasks::addLast)) =
-        NativeCrashInstrumentation({ storage }, executor, { _, _ -> true }, Runnable::run)
+        NativeCrashInstrumentation({ storage }, executor, handler, Runnable::run)
 
     private fun drain() {
         while (tasks.isNotEmpty()) tasks.removeFirst().run()
@@ -49,18 +61,84 @@ class NativeCrashSessionTest {
         val retained = requireNotNull(a.observer)
         retained.onSessionStarted(session("A-queued"), session("A"))
 
+        assertThat(markers.last()).isEqualTo("A-queued")
         first.uninstall(context, a.rum)
+        assertThat(markers.last()).isEmpty()
         assertThat(a.observer).isNull()
         drain()
         assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("A")
         sdk().install(context, b.rum)
-        drain()
+        assertThat(markers.last()).isEqualTo("B")
         retained.onSessionStarted(session("A-late"), session("A"))
+        assertThat(markers).doesNotContain("A-late")
         drain()
         assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B")
         requireNotNull(b.observer).onSessionStarted(session("B-next"), session("B"))
+        assertThat(markers.last()).isEqualTo("B-next")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B")
         drain()
         assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B-next")
+    }
+
+    @Test
+    fun `a replaced SDK cannot publish or clear the new session`() = assertHandoff(sdk(), sdk())
+
+    @Test
+    fun `reusing the same instrumentation protects the new session too`() {
+        val shared = sdk()
+        assertHandoff(shared, shared)
+    }
+
+    private fun assertHandoff(
+        old: NativeCrashInstrumentation,
+        replacement: NativeCrashInstrumentation,
+    ) {
+        val a = Sessions("A")
+        val b = Sessions("B")
+        old.install(context, a.rum)
+        drain()
+        val retained = requireNotNull(a.observer)
+        replacement.install(context, b.rum)
+        drain()
+
+        retained.onSessionStarted(session("A-late"), session("A"))
+        drain()
+        assertThat(markers.last()).isEqualTo("B")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B")
+        old.uninstall(context, a.rum)
+        assertThat(a.observer).isNull()
+        assertThat(markers.last()).isEqualTo("B")
+        requireNotNull(b.observer).onSessionStarted(session("B-next"), session("B"))
+        assertThat(markers.last()).isEqualTo("B-next")
+        drain()
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B-next")
+
+        replacement.uninstall(context, b.rum)
+        assertThat(markers.last()).isEmpty()
+        assertThat(b.observer).isNull()
+    }
+
+    @Test
+    fun `shutting down while the replacement attaches clears the old native session`() {
+        val old = sdk()
+        val replacement = sdk()
+        val a = Sessions("A")
+        val b = Sessions("B")
+        old.install(context, a.rum)
+        drain()
+        assertThat(markers.last()).isEqualTo("A")
+        every { handler.isInstalled } answers {
+            replacement.uninstall(context, b.rum)
+            true
+        }
+        replacement.install(context, b.rum)
+        requireNotNull(a.observer).onSessionStarted(session("A-next"), session("A"))
+        drain()
+        assertThat(markers.last()).isEmpty()
+        old.uninstall(context, a.rum)
+        assertThat(b.observer).isNull()
+        assertThat(a.observer).isNull()
+        assertThat(markers.last()).isEmpty()
     }
 
     @Test
@@ -142,12 +220,16 @@ class NativeCrashSessionTest {
 
     @Test
     fun `uninstall before background setup never subscribes`() {
+        val previous = Sessions("previous")
+        sdk().install(context, previous.rum)
         val a = Sessions("A")
         val first = sdk()
         first.install(context, a.rum)
         first.uninstall(context, a.rum)
         drain()
         assertThat(a.observer).isNull()
+        assertThat(previous.observer).isNull()
+        assertThat(markers).isEmpty()
         assertThat(storage.currentStore.readContext()).isNull()
     }
 
@@ -188,6 +270,115 @@ class NativeCrashSessionTest {
         verify(exactly = 1) { failed.replayPreviousCrashes(any()) }
     }
 
+    @Test
+    fun `replacement setup picks up rotations before their notifications`() {
+        markers += "previous SDK"
+        val next = Sessions("B")
+        sdk().install(context, next.rum)
+        requireNotNull(next.observer).onSessionStarted(session("B1"), session("B"))
+        val reads = listOf("B2", "B3").iterator()
+        next.lookup = reads::next
+        drain()
+        assertThat(markers).containsSubsequence("B", "B1", "B2", "B3")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B3")
+    }
+
+    @Test
+    fun `a callback during the lookup never publishes its stale return value`() {
+        markers += "previous SDK"
+        val next = Sessions("B")
+        sdk().install(context, next.rum)
+        next.lookup = {
+            requireNotNull(next.observer).onSessionStarted(session("B-new"), session("B"))
+            "stale"
+        }
+        drain()
+        assertThat(markers).doesNotContain("stale")
+        assertThat(markers.last()).isEqualTo("B-new")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("B-new")
+    }
+
+    @Test
+    fun `a failed or blank lookup preserves the last observed session`() {
+        val first = sdk()
+        val cold = Sessions("fresh")
+        cold.onRegistration = { cold.lookup = { " " } }
+        first.install(context, cold.rum)
+        drain()
+        assertThat(markers.last()).isEqualTo("fresh")
+        first.uninstall(context, cold.rum)
+
+        val next = Sessions("initial")
+        next.lookup = { error("session unavailable") }
+        mockkStatic(Log::class) {
+            every { Log.w(any(), any<String>(), any<Throwable>()) } returns 0
+            sdk().install(context, next.rum)
+            assertThat(markers.last()).isEmpty()
+            requireNotNull(next.observer).onSessionStarted(session("rotated"), session("initial"))
+            drain()
+        }
+        assertThat(markers.last()).isEqualTo("rotated")
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("rotated")
+    }
+
+    @Test
+    fun `a callback after the lookup is saved when the store attaches`() {
+        val store = FileNativeCrashStore(tempDir)
+        val observer = NativeCrashSessionObserver(executor = Runnable::run)
+        val id = observer.readSession(SessionProvider { "B" })
+        observer.onSessionStarted(session("B-next"), session("B"))
+        observer.attachStore(store, NativeCrashContext(id, null, null, null))
+        assertThat(store.readContext()?.sessionId).isEqualTo("B-next")
+    }
+
+    @Test
+    fun `retiring during the setup lookup leaves the saved context alone`() {
+        storage.currentStore.writeContext(NativeCrashContext("saved", null, null, null))
+        val sdk = sdk(Runnable::run)
+        val sessions = Sessions("A")
+        val rum = sessions.rum
+        sessions.lookup = {
+            sdk.uninstall(context, rum)
+            "A"
+        }
+        sdk.install(context, rum)
+        assertThat(storage.currentStore.readContext()?.sessionId).isEqualTo("saved")
+    }
+
+    @Test
+    fun `a cold install retired during preparation cannot install the handler`() {
+        val first = NativeCrashSessionObserver(executor = Runnable::run)
+        first.attachStore(FileNativeCrashStore(tempDir), NativeCrashContext("A", null, null, null))
+        val installer = mockk<NativeSignalHandlerInstaller>()
+        every { installer.prepare(any()) } answers {
+            first.stop()
+            true
+        }
+        assertThat(first.installHandler(installer)).isFalse()
+        verify(exactly = 0) { installer.install(any(), any()) }
+    }
+
+    @Test
+    fun `encoding failure clears the native ID and the context write still runs`() {
+        val store = storage.currentStore
+        var nativeSession: ByteArray? = null
+        val original = NativeCrashContext("expired", null, null, null)
+        val observer = NativeCrashSessionObserver(store, original, Runnable::run)
+        val installer =
+            JniNativeSignalHandlerInstaller(
+                loadLibrary = { assertThat(Thread.holdsLock(observer)).isFalse() },
+                configureCapture = { _, _, property -> true.also { nativeSession = property } },
+            )
+        assertThat(observer.installHandler(installer)).isTrue()
+        assertThat(nativeSession).isNotNull()
+        mockkStatic(::sessionMarkerProperty) {
+            every { sessionMarkerProperty("replacement") } throws OutOfMemoryError("test")
+            observer.onSessionStarted(session("replacement"), session("expired"))
+        }
+        assertThat(nativeSession).isNull()
+        assertThat(store.readContext()).isEqualTo(original.copy(sessionId = "replacement"))
+    }
+
     private fun session(id: String): Session = mockk { every { this@mockk.id } returns id }
 
     private class Sessions(
@@ -200,7 +391,9 @@ class NativeCrashSessionTest {
         @Volatile var observer: SessionObserver? = null
         var onRegistration: () -> Unit = {}
 
-        override fun getSessionId() = id
+        var lookup = { id }
+
+        override fun getSessionId(): String = lookup()
 
         override fun addObserver(observer: SessionObserver) {
             this.observer = observer
