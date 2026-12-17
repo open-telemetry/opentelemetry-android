@@ -46,6 +46,11 @@ class AppLifecycleInstrumentation : AndroidInstrumentation {
      * Whether `background` carries the current session's `session.id`, and is dropped when there is
      * no live session. The android agent sets this from its `includeSessionId` session setting. When
      * false, `background` is always sent, without a `session.id`. Set it before install.
+     *
+     * Reading the session needs a session provider that also implements [PassiveSessionProvider], as
+     * the agent's does. With any other provider, `background` is sent without a `session.id`, and the
+     * session appender then sets one from [io.opentelemetry.android.session.SessionProvider.getSessionId],
+     * which may start or rotate a session.
      */
     var includeSessionId: Boolean = true
 

@@ -121,6 +121,24 @@ class AppLifecycleInstrumentationTest {
     }
 
     @Test
+    fun `background leaves the session to a provider that can't be read passively`() {
+        val sessionProvider = mockk<SessionProvider>()
+        every { rum.sessionProvider } returns sessionProvider
+        val activity = mockk<Activity>(relaxed = true)
+        val callbacks = slot<ActivityLifecycleCallbacks>()
+        AppLifecycleInstrumentation().apply { isProcessVisible = { false } }.install(app, rum)
+        verify { app.registerActivityLifecycleCallbacks(capture(callbacks)) }
+
+        callbacks.captured.onActivityStarted(activity)
+        callbacks.captured.onActivityStopped(activity)
+
+        val background = otelTesting.logRecords.last()
+        assertThat(background.attributes.get(stringKey("android.app.state"))).isEqualTo("background")
+        assertThat(background.attributes.get(stringKey("session.id"))).isNull()
+        verify(exactly = 0) { sessionProvider.getSessionId() }
+    }
+
+    @Test
     fun `without session IDs background is sent without one`() {
         val sessionProvider = mockk<SessionProvider>(moreInterfaces = arrayOf(PassiveSessionProvider::class))
         every { (sessionProvider as PassiveSessionProvider).peekSessionId() } returns null

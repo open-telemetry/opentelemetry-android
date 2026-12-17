@@ -36,6 +36,10 @@ Only the starting state and `foreground` may start a new session. With the agent
 `background` carries the current session's `session.id` and is dropped if that session has expired.
 With `includeSessionId = false`, `background` is always sent, without a `session.id`.
 
+A custom `sessionProvider` keeps `background` passive only if it also implements
+`PassiveSessionProvider`. Otherwise `background` is sent without a `session.id`, and the agent's
+session appender sets one from `getSessionId()`, which may start or rotate a session.
+
 ## Installation
 
 This instrumentation comes with the [android agent](../../android-agent) out of the box. Without the

@@ -59,6 +59,8 @@ class SessionConfiguration internal constructor(
     /**
      * Sets a custom [SessionProvider] that controls the session ID.
      * When set, this overrides default session generation and timeout handling.
+     * Implement [io.opentelemetry.android.session.PassiveSessionProvider] too, so that the
+     * `background` lifecycle event reads the session without starting or rotating one.
      */
     var sessionProvider: SessionProvider? = null
 
