@@ -57,6 +57,7 @@ A span gets the latest readings at start and a log at emission. Readings are reu
 second. CPU covers the time since the previous sample and is omitted during the first second
 and after gaps over a minute. The main thread uses a cached memory reading up to a minute old
 and requests a refresh in the background. Other threads read memory at most once per second.
+While a refresh is in progress, they can also reuse the last reading for up to a minute.
 
 Native crash reports replayed on the next launch skip stamping because they describe an earlier process.
 Missing readings are omitted. Existing attributes are preserved. If any CPU attribute is

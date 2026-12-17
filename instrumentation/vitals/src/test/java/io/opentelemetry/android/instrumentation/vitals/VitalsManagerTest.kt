@@ -170,4 +170,22 @@ class VitalsManagerTest {
         reader.advance(millis = 1000)
         assertThat(manager.memoryUsage).isNull()
     }
+
+    @Test
+    fun `a concurrent reader uses the last memory sample for at most a minute`() {
+        val manager = manager()
+        reader.rss = 100
+        assertThat(manager.memoryUsage).isEqualTo(100)
+
+        reader.advance(millis = 1500)
+        reader.rss = 200
+        reader.onRssRead = { assertThat(manager.memoryUsage).isEqualTo(100) }
+        assertThat(manager.memoryUsage).isEqualTo(200)
+
+        reader.advance(millis = 61_000)
+        reader.rss = 300
+        reader.onRssRead = { assertThat(manager.memoryUsage).isNull() }
+        assertThat(manager.memoryUsage).isEqualTo(300)
+        assertThat(reader.rssReads).isEqualTo(3)
+    }
 }

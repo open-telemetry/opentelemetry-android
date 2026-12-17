@@ -16,9 +16,8 @@ import java.util.concurrent.TimeUnit.SECONDS
  * demand and reused for [EXPIRATION]. No timer runs.
  *
  * The CPU reading is a system call, taken on the calling thread. The memory reading reads a file.
- * Off the main thread it is taken on the calling thread, so it is at most [EXPIRATION] old. On the
- * main thread it is never taken: telemetry there gets the last reading, if at most [MAXIMUM_AGE]
- * old, and asks [backgroundExecutor] for a new one without waiting.
+ * The main thread asks [backgroundExecutor] to refresh memory. Other threads refresh it
+ * directly. While a read is in progress, callers reuse the last sample up to [MAXIMUM_AGE].
  */
 internal class VitalsManager(
     private val processReader: ProcessReader,
@@ -87,7 +86,7 @@ internal class VitalsManager(
     /** Reads on the calling thread unless a read started under [EXPIRATION] ago. */
     private fun freshMemory(): Long? {
         claimMemoryRead()?.let(::readMemory)
-        return memoryNoOlderThan(EXPIRATION)
+        return memoryNoOlderThan(MAXIMUM_AGE)
     }
 
     private fun isMemoryReadDue(now: Long): Boolean = memoryReadStart.let { it == null || now - it >= EXPIRATION }
@@ -119,8 +118,8 @@ internal class VitalsManager(
         val EXPIRATION: Long = SECONDS.toNanos(1)
 
         /**
-         * The longest CPU window reported, and the oldest memory reading stamped on the main
-         * thread. Past it a value says more about the time nothing was read, such as while the
+         * The longest CPU window reported, and the oldest cached memory reading.
+         * Past it a value says more about the time nothing was read, such as while the
          * app was in the background, than about now.
          */
         val MAXIMUM_AGE: Long = MILLISECONDS.toNanos(60_000)
