@@ -27,7 +27,7 @@ internal class HttpEndpointConnectivity private constructor(
         ): HttpEndpointConnectivity =
             @OptIn(Incubating::class)
             HttpEndpointConnectivity(
-                if (fullUrl) baseUrl else baseUrl.trimEnd('/') + "/v1/traces",
+                signalUrl(baseUrl, fullUrl, "/v1/traces"),
                 headers,
                 compression,
                 sslContext,
@@ -45,7 +45,7 @@ internal class HttpEndpointConnectivity private constructor(
         ): HttpEndpointConnectivity =
             @OptIn(Incubating::class)
             HttpEndpointConnectivity(
-                if (fullUrl) baseUrl else baseUrl.trimEnd('/') + "/v1/logs",
+                signalUrl(baseUrl, fullUrl, "/v1/logs"),
                 headers,
                 compression,
                 sslContext,
@@ -63,12 +63,22 @@ internal class HttpEndpointConnectivity private constructor(
         ): HttpEndpointConnectivity =
             @OptIn(Incubating::class)
             HttpEndpointConnectivity(
-                if (fullUrl) baseUrl else baseUrl.trimEnd('/') + "/v1/metrics",
+                signalUrl(baseUrl, fullUrl, "/v1/metrics"),
                 headers,
                 compression,
                 sslContext,
                 clientTls,
             )
+
+        private fun signalUrl(
+            baseUrl: String,
+            fullUrl: Boolean,
+            path: String,
+        ): String {
+            if (fullUrl) return baseUrl
+            val prefix = baseUrl.takeWhile { it != '?' && it != '#' }
+            return prefix.trimEnd('/') + path + baseUrl.substring(prefix.length)
+        }
     }
 
     override fun getUrl(): String = url
