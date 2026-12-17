@@ -30,7 +30,7 @@ Use `stampTelemetry(false)` for periodic events alone. The minimum interval is o
 
 Adding the module alone leaves stamping off. With an `OpenTelemetryRumBuilder`, register both
 processors before calling `build()`. Use one instance so they share readings and the SDK
-can stop the background worker on shutdown.
+can stop the background worker on shutdown. Create a fresh instance for each SDK you build.
 
 ```kotlin
 val vitals = VitalsInstrumentation()
@@ -81,7 +81,8 @@ app covers short visits.
 
 Hiding the app discards the window and any pending memory reading. Screen rotation alone
 keeps the window open. A window delayed beyond twice the interval carries only memory.
-An event with no readings is skipped.
+An event with no readings is skipped. Global attributes still apply, except for the six CPU
+and memory keys above. Only the sample supplies those values, even when a reading is missing.
 
 After late installation, closing an activity can discard a window even if another remains visible.
 Sampling resumes after about a second if the app stays visible.

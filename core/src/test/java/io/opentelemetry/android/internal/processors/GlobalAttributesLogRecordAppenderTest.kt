@@ -57,6 +57,7 @@ class GlobalAttributesLogRecordAppenderTest {
 
     private fun createLogRecord(): ReadWriteLogRecord {
         val log = mockk<ReadWriteLogRecord>()
+        every { log.eventName } returns null
         every { log.setAllAttributes(any()) }.returns(log)
         return log
     }
