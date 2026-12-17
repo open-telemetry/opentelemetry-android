@@ -13,6 +13,7 @@ import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.RumBuilder
 import io.opentelemetry.android.agent.FakeInstrumentationLoader
 import io.opentelemetry.android.agent.OpenTelemetryRumInitializer
+import io.opentelemetry.android.instrumentation.vitals.VitalsInstrumentation
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey.doubleKey
@@ -80,7 +81,30 @@ class VitalsOrderingTest {
         }
     }
 
-    private fun withVitals(test: (OpenTelemetry) -> Unit) {
+    @Test
+    fun `suppressing a manually registered instrumentation skips both processors`() {
+        withVitals(suppressManualVitals = true) { sdk ->
+            sdk.logsBridge
+                .get("test")
+                .logRecordBuilder()
+                .emit()
+            sdk
+                .getTracer("test")
+                .spanBuilder("test")
+                .startSpan()
+                .end()
+
+            val log = logs.finishedLogRecordItems.single()
+            val span = spans.finishedSpanItems.single()
+            assertThat(log.attributes.get(utilization)).isNull()
+            assertThat(span.attributes.get(utilization)).isNull()
+        }
+    }
+
+    private fun withVitals(
+        suppressManualVitals: Boolean = false,
+        test: (OpenTelemetry) -> Unit,
+    ) {
         val cfg = OpenTelemetryConfiguration(instrumentationLoader = FakeInstrumentationLoader())
         val config =
             cfg.rumConfig
@@ -93,7 +117,13 @@ class VitalsOrderingTest {
         val builder = RumBuilder.builder(RuntimeEnvironment.getApplication(), config).setSessionProvider(SessionProvider { "current" })
         mockkStatic(Process::class) {
             every { Process.getElapsedCpuTime() } returns 100L
-            OpenTelemetryRumInitializer.configureVitals(builder, cfg, config)
+            if (suppressManualVitals) {
+                val vitals = VitalsInstrumentation()
+                builder.addInstrumentation(vitals, vitals.createSpanProcessor(), vitals.createLogRecordProcessor())
+                config.suppressInstrumentation("vitals")
+            } else {
+                OpenTelemetryRumInitializer.configureVitals(builder, cfg, config)
+            }
             builder.registerLoggerProviderCustomizer { b, _ -> b.addLogRecordProcessor(SimpleLogRecordProcessor.create(logs)) }
             builder.registerTracerProviderCustomizer { b, _ -> b.addSpanProcessor(SimpleSpanProcessor.create(spans)) }
             val rum = builder.build()
