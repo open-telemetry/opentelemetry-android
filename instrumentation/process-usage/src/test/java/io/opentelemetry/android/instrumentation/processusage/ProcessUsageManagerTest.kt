@@ -45,6 +45,13 @@ class ProcessUsageManagerTest {
 
         queued.removeAt(0).run()
         assertThat(manager.memoryUsage).isEqualTo(100L * 1024 * 1024)
+
+        reader.rss = 200
+        reader.advance(millis = 1000)
+        assertThat(manager.memoryUsage).isEqualTo(100L * 1024 * 1024)
+        assertThat(reader.rssReads).isEqualTo(1)
+        queued.single().run()
+        assertThat(manager.memoryUsage).isEqualTo(200)
     }
 
     @Test
