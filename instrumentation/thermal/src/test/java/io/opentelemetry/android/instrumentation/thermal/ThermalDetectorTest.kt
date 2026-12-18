@@ -10,9 +10,8 @@ package io.opentelemetry.android.instrumentation.thermal
 import android.os.PowerManager
 import io.opentelemetry.android.semconv.AndroidAttributes.ANDROID_THERMAL_THROTTLING_STATUS_KEY
 import io.opentelemetry.android.semconv.events.DeviceThermalStatusChangeEvent.Companion.DEVICE_THERMAL_STATUS_CHANGE_EVENT_NAME
-import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -22,12 +21,12 @@ class ThermalDetectorTest {
     private lateinit var detector: ThermalDetector
 
     @get:Rule
-    val openTelemetryRule: OpenTelemetryRule = OpenTelemetryRule.create()
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     private val logger =
         openTelemetryRule.openTelemetryKotlin
             .loggerProvider
-            .getLogger("io.opentelemetry.test")
+            .getLogger("io.opentelemetry.thermal")
 
     @Before
     fun setup() {

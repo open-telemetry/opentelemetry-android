@@ -14,9 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.opentelemetry.android.semconv.AndroidAttributes.ANDROID_POWER_SAVE_MODE_ENABLED_KEY
 import io.opentelemetry.android.semconv.events.DevicePowerSaveModeChangeEvent.Companion.DEVICE_POWER_SAVE_MODE_CHANGE_EVENT_NAME
-import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -27,7 +26,7 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class PowerSaveModeDetectorTest {
     @get:Rule
-    val openTelemetryRule: OpenTelemetryRule = OpenTelemetryRule.create()
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -36,7 +35,7 @@ class PowerSaveModeDetectorTest {
     private val logger =
         openTelemetryRule.openTelemetryKotlin
             .loggerProvider
-            .getLogger("io.opentelemetry.test")
+            .getLogger("io.opentelemetry.power_save_mode")
 
     private lateinit var detector: PowerSaveModeDetector
 

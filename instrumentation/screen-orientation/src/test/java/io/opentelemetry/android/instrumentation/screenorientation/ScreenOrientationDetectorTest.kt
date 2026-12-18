@@ -14,9 +14,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.semconv.ScreenAttributes.SCREEN_ORIENTATION_KEY
 import io.opentelemetry.android.semconv.events.DeviceScreenOrientationEvent.Companion.DEVICE_SCREEN_ORIENTATION_EVENT_NAME
-import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -28,12 +27,12 @@ class ScreenOrientationDetectorTest {
     private lateinit var sut: ScreenOrientationDetector
 
     @get:Rule
-    val openTelemetryRule: OpenTelemetryRule = OpenTelemetryRule.create()
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     private val logger =
         openTelemetryRule.openTelemetryKotlin
             .loggerProvider
-            .getLogger("io.opentelemetry.test")
+            .getLogger("io.opentelemetry.screen_orientation")
     private val applicationContext = mockk<Context>()
 
     @Before
