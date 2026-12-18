@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android Power Save Mode instrumentation"
@@ -24,4 +25,8 @@ dependencies {
     implementation(project(":semconv"))
     testImplementation(project(":test-common"))
     testImplementation(libs.robolectric)
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.power_save_mode")
 }
