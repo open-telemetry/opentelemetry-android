@@ -70,6 +70,12 @@ object LoggingTestUtil {
         }
     }
 
+    fun eWithThrowable(
+        tag: String?,
+        message: String?,
+        throwable: Throwable?,
+    ): Int = Log.e(tag, message, throwable)
+
     fun wtf(
         tag: String,
         message: String? = null,
