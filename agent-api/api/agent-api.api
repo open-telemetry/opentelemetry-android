@@ -13,3 +13,18 @@ public abstract interface class io/opentelemetry/android/OpenTelemetryRum {
 	public abstract fun shutdown ()V
 }
 
+public abstract interface class io/opentelemetry/android/internal/PassiveSessionProvider : io/opentelemetry/android/session/SessionProvider {
+	public abstract fun snapshot ()Lio/opentelemetry/android/internal/SessionSnapshot;
+}
+
+public final class io/opentelemetry/android/internal/SessionSnapshot {
+	public static final field Companion Lio/opentelemetry/android/internal/SessionSnapshot$Companion;
+	public fun <init> (JLjava/lang/String;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTimestamp ()J
+}
+
+public final class io/opentelemetry/android/internal/SessionSnapshot$Companion {
+	public final fun getKEY ()Lio/opentelemetry/context/ContextKey;
+}
+

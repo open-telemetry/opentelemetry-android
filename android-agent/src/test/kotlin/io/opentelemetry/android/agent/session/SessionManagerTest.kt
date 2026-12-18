@@ -86,6 +86,37 @@ internal class SessionManagerTest {
     }
 
     @Test
+    fun `expiry during a passive lookup cannot backdate the missing session`() {
+        val clock = TestClock.create()
+        val manager = SessionManager(clock, timeoutHandler = timeoutHandler, maxSessionLifetime = 4.hours)
+        manager.getSessionId()
+        every { timeoutHandler.hasTimedOut() } answers {
+            clock.advance(2, TimeUnit.MILLISECONDS)
+            true
+        }
+        val sample = manager.snapshot()
+        assertThat(sample.id).isNull()
+        assertThat(sample.timestamp).isEqualTo(clock.now())
+    }
+
+    @Test
+    fun `passive lookups neither start a session nor extend its inactivity deadline`() {
+        val clock = TestClock.create()
+        val handler = SessionIdTimeoutHandler(clock, 1.hours, userInactivityTimeout = 1.hours)
+        val manager = SessionManager(clock, timeoutHandler = handler, maxSessionLifetime = 4.hours)
+        assertThat(manager.snapshot().id).isNull()
+        val id = manager.getSessionId()
+        clock.advance(59, TimeUnit.MINUTES)
+        val sample = manager.snapshot()
+        assertThat(sample.timestamp).isEqualTo(clock.now())
+        assertThat(sample.id).isEqualTo(id)
+        clock.advance(1, TimeUnit.MINUTES)
+        assertThat(manager.snapshot().id).isNull()
+        assertThat(manager.snapshot().id).isNull()
+        assertThat(manager.getSessionId()).isNotEqualTo(id)
+    }
+
+    @Test
     fun valueSameUntil4Hours() {
         // Given
         val clock = TestClock.create()

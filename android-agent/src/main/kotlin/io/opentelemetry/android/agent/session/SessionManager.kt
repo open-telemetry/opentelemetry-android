@@ -6,9 +6,10 @@
 package io.opentelemetry.android.agent.session
 
 import io.opentelemetry.android.Incubating
+import io.opentelemetry.android.internal.PassiveSessionProvider
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
-import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.android.session.SessionPublisher
 import io.opentelemetry.sdk.common.Clock
 import java.util.concurrent.CopyOnWriteArrayList
@@ -22,7 +23,7 @@ internal class SessionManager(
     private val timeoutHandler: SessionIdTimeoutHandler,
     private val idGenerator: SessionIdGenerator = DefaultSessionIdGenerator(Random.Default),
     private val maxSessionLifetime: Duration,
-) : SessionProvider,
+) : PassiveSessionProvider,
     SessionPublisher,
     SessionUserInteractionRecorder {
     private val lock = Any()
@@ -51,6 +52,13 @@ internal class SessionManager(
 
     // Lookup still creates or rotates a session, but never extends an existing session's inactivity.
     override fun getSessionId(): String = updateSession(recordUserInteraction = false) ?: invalidSession.id
+
+    override fun snapshot(): SessionSnapshot =
+        synchronized(lock) {
+            val now = clock.now()
+            // The inactivity check reads a monotonic clock after the wall clock above.
+            if (sessionHasExpired(session, now)) SessionSnapshot(clock.now(), null) else SessionSnapshot(now, session.id)
+        }
 
     override fun recordUserInteraction() {
         val current = session
@@ -135,11 +143,14 @@ internal class SessionManager(
         return if (id.isEmpty()) invalidSession else SessionImpl(id, previous.startTimestamp)
     }
 
-    private fun sessionHasExpired(session: Session): Boolean {
+    private fun sessionHasExpired(
+        session: Session,
+        now: Long = clock.now(),
+    ): Boolean {
         if (session === invalidSession) {
             return true
         }
-        val elapsedTime = clock.now() - session.startTimestamp
+        val elapsedTime = now - session.startTimestamp
         return elapsedTime >= maxSessionLifetime.inWholeNanoseconds || timeoutHandler.hasTimedOut()
     }
 
