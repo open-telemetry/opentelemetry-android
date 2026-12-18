@@ -1028,41 +1028,4 @@ class ViewClickInstrumentationTest {
 
         assertThat(currentCallbackA).isInstanceOf(WindowCallbackWrapper::class.java)
     }
-
-    /*@Test
-    fun start_tracking_replaces_wrapper_owned_by_different_generator() {
-        var currentCallback: Callback = callback
-        every { window.callback } answers { currentCallback }
-        every { window.callback = any() } answers { currentCallback = firstArg() }
-
-        val kotlinLogger =
-            openTelemetryRule.openTelemetryKotlin
-                .loggerProvider
-                .getLogger("test")
-        val oldGenerator =
-            ViewClickEventGenerator(
-                eventLogger = kotlinLogger,
-            )
-        val newGenerator =
-            ViewClickEventGenerator(
-                eventLogger = kotlinLogger,
-            )
-
-        val staleWrapper = WindowCallbackWrapper(callback, oldGenerator)
-        currentCallback = staleWrapper
-
-        newGenerator.startTracking(window)
-
-        assertThat(currentCallback).isInstanceOf(WindowCallbackWrapper::class.java)
-        val activeWrapper = currentCallback as WindowCallbackWrapper
-        assertThat(activeWrapper).isNotSameAs(staleWrapper)
-        assertThat(activeWrapper.isOwnedBy(newGenerator)).isTrue()
-        assertThat(activeWrapper.unwrap()).isSameAs(callback)
-
-        oldGenerator.stopTracking(window)
-        assertThat(currentCallback).isSameAs(activeWrapper)
-
-        newGenerator.stopTracking(window)
-        assertThat(currentCallback).isSameAs(callback)
-    }*/
 }
