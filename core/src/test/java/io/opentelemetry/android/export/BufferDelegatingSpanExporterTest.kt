@@ -5,12 +5,16 @@
 
 package io.opentelemetry.android.export
 
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.verify
+import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.data.SpanData
+import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.junit.Test
 import java.nio.BufferOverflowException
 
@@ -44,6 +48,22 @@ class BufferDelegatingSpanExporterTest {
         val result = bufferDelegatingSpanExporter.export(listOf(spanData))
         assertThat(result.isDone).isFalse()
         bufferDelegatingSpanExporter.setDelegate(delegate)
+        assertThat(result.isSuccess).isTrue()
+    }
+
+    @Test
+    fun `the buffered batch remains available to an asynchronous delegate`() {
+        val asyncDelegate = mockk<SpanExporter>()
+        val batch = slot<Collection<SpanData>>()
+        val delegateResult = CompletableResultCode()
+        every { asyncDelegate.export(capture(batch)) } returns delegateResult
+
+        val result = bufferDelegatingSpanExporter.export(listOf(spanData))
+        bufferDelegatingSpanExporter.setDelegate(asyncDelegate)
+
+        assertThat(result.isDone).isFalse()
+        assertThat(batch.captured).containsExactly(spanData)
+        delegateResult.succeed()
         assertThat(result.isSuccess).isTrue()
     }
 

@@ -25,8 +25,10 @@ dependencies {
     api(libs.assertj.core)
     implementation(libs.androidx.core)
     implementation(libs.androidx.junit)
+    implementation(libs.kotlinx.serialization.json)
     // Needed to compile OtelGlobalConfigProvider; consumers already provide Robolectric at test runtime.
     compileOnly(libs.robolectric)
+    testImplementation(libs.robolectric)
 }
 
 val koverEnabled =

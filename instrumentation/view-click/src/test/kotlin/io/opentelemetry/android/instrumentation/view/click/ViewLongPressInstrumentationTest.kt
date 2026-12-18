@@ -7,6 +7,7 @@ package io.opentelemetry.android.instrumentation.view.click
 
 import android.app.Activity
 import android.app.Application
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -24,10 +25,12 @@ import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.common.InstrumentationActivityCallback
 import io.opentelemetry.android.instrumentation.common.WindowCallbackWrapper
+import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_BUTTON_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_TYPE_KEY
 import io.opentelemetry.android.semconv.events.AppScreenLongpressEvent.Companion.APP_SCREEN_LONGPRESS_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetLongpressEvent.Companion.APP_WIDGET_LONGPRESS_EVENT_NAME
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey.longKey
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.semconv.AppAttributes.APP_SCREEN_COORDINATE_X
@@ -38,9 +41,9 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import mockView
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.runner.RunWith
@@ -49,7 +52,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @ExtendWith(MockKExtension::class)
 class ViewLongPressInstrumentationTest {
-    private lateinit var openTelemetryRule: OpenTelemetryRule
+    @get:Rule
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     @MockK
     lateinit var window: Window
@@ -65,14 +69,12 @@ class ViewLongPressInstrumentationTest {
 
     @Before
     fun setUp() {
-        openTelemetryRule = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
     }
 
     private val toolTypeKey = HW_POINTER_TYPE_KEY
 
-    @Test
-    fun capture_view_long_press() {
+    private fun dispatchLongPress(longPressSequence: Array<MotionEvent>): View {
         val openTelemetryRum =
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns openTelemetryRule.openTelemetry
@@ -97,7 +99,6 @@ class ViewLongPressInstrumentationTest {
         val wrapperCapturingSlot = slot<WindowCallbackWrapper>()
         every { window.callback = any() } returns Unit
 
-        val longPressSequence = getLongPressSequence(250f, 50f)
         val motionEvent = longPressSequence[0]
 
         val mockView = mockView<View>(10012, motionEvent)
@@ -115,6 +116,25 @@ class ViewLongPressInstrumentationTest {
         wrapperCapturingSlot.captured.dispatchTouchEvent(
             longPressSequence[1],
         )
+        return mockView
+    }
+
+    @Test
+    fun capture_mouse_button_on_long_press() {
+        dispatchLongPress(getLongPressSequence(250f, 50f, MotionEvent.TOOL_TYPE_MOUSE, MotionEvent.BUTTON_PRIMARY))
+
+        val events = openTelemetryRule.logRecords
+        assertThat(events.map { it.eventName }).containsExactly(APP_SCREEN_LONGPRESS_EVENT_NAME, APP_WIDGET_LONGPRESS_EVENT_NAME)
+        assertThat(events).allSatisfy { event ->
+            assertThat(event.attributes[HW_POINTER_BUTTON_KEY]).isEqualTo("primary")
+        }
+    }
+
+    @Test
+    fun capture_view_long_press() {
+        val longPressSequence = getLongPressSequence(250f, 50f)
+        val motionEvent = longPressSequence[0]
+        val mockView = dispatchLongPress(longPressSequence)
 
         val events = openTelemetryRule.logRecords
         assertThat(events).hasSize(2)

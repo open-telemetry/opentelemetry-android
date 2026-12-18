@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.RumBuilder
+import io.opentelemetry.android.config.OtelRumConfig
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
 import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
@@ -17,6 +18,7 @@ import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import java.io.File
 
 /**
  * Intended for Android Instrumentation tests only.
@@ -35,8 +37,25 @@ class OpenTelemetryRumRule : TestRule {
     ): Statement =
         object : Statement() {
             override fun evaluate() {
-                setUpOpenTelemetry()
+                val arguments = InstrumentationRegistry.getArguments()
+                val collecting = arguments.getString("collectTelemetryDocs") == "true"
+                val config = OtelRumConfig()
+                if (collecting) {
+                    config.disableNetworkAttributes().disableScreenAttributes().disableSessionId()
+                }
+                setUpOpenTelemetry(config)
                 base.evaluate()
+                if (collecting) {
+                    val outputDirectory =
+                        requireNotNull(arguments.getString("additionalTestOutputDir")) {
+                            "additionalTestOutputDir is required for telemetry collection"
+                        }
+                    TelemetryObservationWriter.write(
+                        File(outputDirectory),
+                        inMemorySpanExporter.finishedSpanItems,
+                        inMemoryLogExporter.finishedLogRecordItems,
+                    )
+                }
             }
         }
 
@@ -47,13 +66,13 @@ class OpenTelemetryRumRule : TestRule {
             .spanBuilder("A Span")
             .startSpan()
 
-    private fun setUpOpenTelemetry() {
+    private fun setUpOpenTelemetry(config: OtelRumConfig) {
         inMemorySpanExporter = InMemorySpanExporter.create()
         inMemoryLogExporter = InMemoryLogRecordExporter.create()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             openTelemetryRum =
                 RumBuilder
-                    .builder(ApplicationProvider.getApplicationContext())
+                    .builder(ApplicationProvider.getApplicationContext(), config)
                     .registerLoggerProviderCustomizer { logger, _ ->
                         logger.addLogRecordProcessor(
                             SimpleLogRecordProcessor.create(inMemoryLogExporter),
