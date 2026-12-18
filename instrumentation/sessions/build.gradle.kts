@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android sessions instrumentation"
@@ -30,4 +31,9 @@ dependencies {
     implementation(libs.opentelemetry.sdk)
     implementation(project(":core"))
     implementation(project(":session"))
+    testImplementation(project(":test-common"))
+}
+
+telemetryDocs {
+    scopeNames("otel.session")
 }
