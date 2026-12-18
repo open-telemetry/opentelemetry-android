@@ -36,7 +36,8 @@ internal class WithSpanPlugin(
             }
             val name = annotation.value.ifEmpty { "${typeDescription.simpleName}.${method.name}" }
             val advice =
-                Advice.withCustomMapping()
+                Advice
+                    .withCustomMapping()
                     .bind(WithSpanAdvice.Name::class.java, name)
                     .bind(WithSpanAdvice.Kind::class.java, annotation.kind)
                     .bind(WithSpanAdvice.InheritContext::class.java, annotation.inheritContext)
@@ -49,7 +50,11 @@ internal class WithSpanPlugin(
     // A suspend method can return before the operation has actually finished.
     private fun MethodDescription.isSuspend(): Boolean =
         returnType.asErasure().represents(Any::class.java) &&
-            parameters.lastOrNull()?.type?.asErasure()?.represents(Continuation::class.java) == true
+            parameters
+                .lastOrNull()
+                ?.type
+                ?.asErasure()
+                ?.represents(Continuation::class.java) == true
 
     override fun close() {}
 }
