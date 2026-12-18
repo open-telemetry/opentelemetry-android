@@ -6,6 +6,7 @@
 package io.opentelemetry.android
 
 import io.opentelemetry.api.OpenTelemetry
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -18,6 +19,7 @@ internal class OpenTelemetryRumNoopTest {
 
         // assert no exceptions thrown
         noop.emitEvent("event")
+        assertThat(noop.startNewSession()).isFalse()
         noop.shutdown()
     }
 }
