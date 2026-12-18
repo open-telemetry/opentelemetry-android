@@ -13,8 +13,16 @@ import io.opentelemetry.context.Scope
 class ActiveSpan(
     private val lastVisibleScreen: () -> String?,
 ) {
+    private var makeCurrent: Boolean = true
     private var span: Span? = null
     private var scope: Scope? = null
+
+    constructor(
+        lastVisibleScreen: () -> String?,
+        makeCurrent: Boolean,
+    ) : this(lastVisibleScreen) {
+        this.makeCurrent = makeCurrent
+    }
 
     fun spanInProgress(): Boolean = span != null
 
@@ -25,7 +33,9 @@ class ActiveSpan(
             return
         }
         span = spanCreator()
-        scope = span?.makeCurrent()
+        if (makeCurrent) {
+            scope = span?.makeCurrent()
+        }
     }
 
     fun endActiveSpan() {
