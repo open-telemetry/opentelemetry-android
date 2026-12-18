@@ -7,8 +7,11 @@ package io.opentelemetry.android.instrumentation.processusage
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit.SECONDS
 
 class ProcessUsageManagerTest {
     private val reader = FakeProcessReader()
@@ -132,6 +135,34 @@ class ProcessUsageManagerTest {
         reader.rss = null
         reader.advance(millis = 1000)
         assertThat(manager.memoryUsage).isNull()
+    }
+
+    @Test
+    fun `main thread can use cached memory while the worker is blocked reading RSS`() {
+        val manager = manager()
+        reader.rss = 100
+        assertThat(manager.memoryUsage).isEqualTo(100)
+
+        onMainThread = true
+        reader.advance(millis = 1000)
+        reader.rss = 200
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        reader.onRssRead = {
+            reading.countDown()
+            check(release.await(5, SECONDS))
+        }
+        assertThat(manager.memoryUsage).isEqualTo(100)
+        val refresh = FutureTask(queued.single(), Unit)
+        Thread(refresh).start()
+        try {
+            assertThat(reading.await(5, SECONDS)).isTrue()
+            assertThat(manager.memoryUsage).isEqualTo(100)
+        } finally {
+            release.countDown()
+            refresh.get(5, SECONDS)
+        }
+        assertThat(manager.memoryUsage).isEqualTo(200)
     }
 
     @Test
