@@ -7,7 +7,7 @@ junit = "6.1.3"
 byteBuddy = "1.18.17-jdk5"
 okhttp = "5.5.1"
 spotless = "8.12.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 androidPlugin = "9.5.3"
 kspPlugin = "2.3.15"
 junitKtx = "1.3.0"
@@ -28,7 +28,7 @@ weaver = "0.29.0"
 # as documented in VERSIONING.md. Enforced by the :gradle-integration-test module.
 minSupportedAgp = "8.12.0"
 minSupportedGradle = "8.13"
-minSupportedKotlin = "2.1.0"
+minSupportedKotlin = "2.2.0"
 # The coroutines instrumentation needs a newer Kotlin than everything else.
 minSupportedKotlinCoroutines = "2.3.0"
 minSupportedCompileSdk = "37"
@@ -89,7 +89,7 @@ junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", vers
 junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junit" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
-robolectric = "org.robolectric:robolectric:4.17"
+robolectric = "org.robolectric:robolectric:4.18.1"
 assertj-core = "org.assertj:assertj-core:3.27.7"
 awaitility = "org.awaitility:awaitility:4.4.0"
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }

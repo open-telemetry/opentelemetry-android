@@ -27,7 +27,7 @@ This is a **Kotlin-first** project. New production code must be written in Kotli
 * **Performance**: Android instrumentation runs on every app frame/request. Flag hot-path allocations, unnecessary synchronization, or operations that belong off the main thread.
 * **Thread Safety**: Android code runs on the main thread by default; ensure background work uses appropriate dispatchers and shared state is correctly synchronized.
 * **Memory Management**: Android is memory-constrained. Flag leaks (Context references, static fields holding Activity/View), unbounded buffers, and missing resource cleanup.
-* **Minimum API Level**: The SDK targets API Level 23+. Flag any usage of APIs introduced after API 23 that lack a compatibility guard.
+* **Minimum API Level**: The SDK targets API Level 24+. Flag any usage of APIs introduced after API 24 that lack a compatibility guard.
 
 ### Quality Standards
 

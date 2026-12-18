@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [23, 36])
+@Config(sdk = [24, 36])
 class SessionSamplingPipelineTest {
     @get:Rule
     val temporary = TemporaryFolder()

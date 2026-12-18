@@ -99,7 +99,7 @@ class CarrierFinderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testPreApi28WithValidName() {
         setupTelephonyCapability(true)
 
@@ -118,7 +118,7 @@ class CarrierFinderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testPreApi28WithInvalidName() {
         setupTelephonyCapability(true)
 
@@ -205,7 +205,7 @@ class CarrierFinderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testShortSimOperator() {
         setupTelephonyCapability(true)
 
@@ -221,7 +221,7 @@ class CarrierFinderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testInvalidSimOperator() {
         setupTelephonyCapability(true)
 
@@ -237,7 +237,7 @@ class CarrierFinderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testInvalidIsoCountryCode() {
         setupTelephonyCapability(true)
 

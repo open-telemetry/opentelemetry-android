@@ -68,7 +68,7 @@ class NetworkUtilsTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testHasPhoneStatePermissionGranted_preApi33() {
         every {
             ContextCompat.checkSelfPermission(
@@ -82,7 +82,7 @@ class NetworkUtilsTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.M])
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun testHasPhoneStatePermissionDenied_preApi33() {
         every {
             ContextCompat.checkSelfPermission(
