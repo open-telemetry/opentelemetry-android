@@ -35,18 +35,20 @@ import io.opentelemetry.android.semconv.AppAttributes.APP_WIDGET_ID_KEY
 import io.opentelemetry.android.semconv.AppAttributes.APP_WIDGET_NAME_KEY
 import io.opentelemetry.android.semconv.events.AppScreenClickEvent.Companion.APP_SCREEN_CLICK_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetClickEvent.Companion.APP_WIDGET_CLICK_EVENT_NAME
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 internal class ComposeClickEventGeneratorTest {
-    private lateinit var openTelemetryRule: OpenTelemetryRule
+    @get:Rule
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     private lateinit var composeClickEventGenerator: ComposeClickEventGenerator
 
@@ -73,14 +75,13 @@ internal class ComposeClickEventGeneratorTest {
 
     @Before
     fun setup() {
-        openTelemetryRule = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
         composeClickEventGenerator =
             ComposeClickEventGenerator(
                 openTelemetryRule.openTelemetry
                     .toOtelKotlinApi()
                     .loggerProvider
-                    .getLogger("io.opentelemetry.android.instrumentation.compose"),
+                    .getLogger("io.opentelemetry.android.instrumentation.compose.click"),
                 composeLayoutNodeUtil,
             )
 

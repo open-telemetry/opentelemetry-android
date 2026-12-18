@@ -47,16 +47,18 @@ import io.opentelemetry.android.semconv.AppAttributes.APP_WIDGET_NAME_KEY
 import io.opentelemetry.android.semconv.events.AppScreenClickEvent.Companion.APP_SCREEN_CLICK_EVENT_NAME
 import io.opentelemetry.android.semconv.events.AppWidgetClickEvent.Companion.APP_WIDGET_CLICK_EVENT_NAME
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 internal class ComposeInstrumentationTest {
-    private lateinit var openTelemetryRule: OpenTelemetryRule
+    @get:Rule
+    val openTelemetryRule = OpenTelemetryTestRule()
 
     @MockK
     lateinit var window: Window
@@ -93,7 +95,6 @@ internal class ComposeInstrumentationTest {
 
     @Before
     fun setup() {
-        openTelemetryRule = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
     }
 

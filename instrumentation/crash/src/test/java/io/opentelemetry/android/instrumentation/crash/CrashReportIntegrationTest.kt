@@ -18,6 +18,7 @@ import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.instrumentation.utils.threadIdCompat
 import io.opentelemetry.android.semconv.HeapAttributes.HEAP_FREE_KEY
 import io.opentelemetry.android.semconv.StorageAttributes.STORAGE_FREE_KEY
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.Severity
@@ -26,12 +27,12 @@ import io.opentelemetry.kotlin.semconv.ExceptionAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.ThreadAttributes
 import io.opentelemetry.sdk.logs.data.LogRecordData
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.io.PrintWriter
@@ -41,14 +42,14 @@ import java.util.concurrent.TimeUnit
 
 @SuppressLint("UnspecifiedRegisterReceiverFlag")
 internal class CrashReportIntegrationTest {
-    private lateinit var rule: OpenTelemetryRule
+    @get:Rule
+    val rule = OpenTelemetryTestRule()
     private lateinit var context: Application
     private lateinit var openTelemetryRum: OpenTelemetryRum
     private lateinit var instrumentation: CrashReporterInstrumentation
 
     @Before
     fun setUp() {
-        rule = OpenTelemetryRule.create()
         context = mockk<Application>(relaxed = true)
         openTelemetryRum =
             mockk<OpenTelemetryRum> {

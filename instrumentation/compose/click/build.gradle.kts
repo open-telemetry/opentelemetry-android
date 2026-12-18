@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android compose click instrumentation"
@@ -43,4 +44,8 @@ dependencies {
     testImplementation(libs.compose)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.android.instrumentation.compose.click")
 }

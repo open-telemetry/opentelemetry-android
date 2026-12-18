@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android crash instrumentation"
@@ -26,7 +27,12 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.opentelemetry.semconv.kotlin)
     implementation(libs.opentelemetry.instrumentation.api)
+    testImplementation(project(":test-common"))
     testImplementation(libs.awaitility)
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.robolectric)
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.crash")
 }

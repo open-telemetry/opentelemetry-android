@@ -11,13 +11,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.OpenTelemetryRum
-import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -27,12 +27,12 @@ internal const val DESTINATION_NAME_KEY = "app.navigation.destination.name"
 
 @RunWith(AndroidJUnit4::class)
 class NavigationEmitterTest {
-    private lateinit var openTelemetryRule: OpenTelemetryRule
+    @get:Rule
+    val openTelemetryRule = OpenTelemetryTestRule()
     private lateinit var navigationEmitter: NavigationEmitter
 
     @Before
     fun setup() {
-        openTelemetryRule = OpenTelemetryRule.create()
         navigationEmitter =
             NavigationEmitter(
                 openTelemetryRule.openTelemetryKotlin
