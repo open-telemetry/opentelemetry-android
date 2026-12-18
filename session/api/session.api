@@ -1,3 +1,6 @@
+public abstract interface annotation class io/opentelemetry/android/Incubating : java/lang/annotation/Annotation {
+}
+
 public abstract interface class io/opentelemetry/android/session/PassiveSessionProvider {
 	public abstract fun peekSessionId ()Ljava/lang/String;
 }

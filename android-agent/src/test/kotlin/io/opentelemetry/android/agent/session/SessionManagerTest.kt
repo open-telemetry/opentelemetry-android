@@ -15,6 +15,7 @@ import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
@@ -39,6 +40,7 @@ private const val MAX_SESSION_LIFETIME: Long = 4
  * Verifies [SessionManager] functionality including session ID generation, timeout handling,
  * observer notifications, and thread-safety under concurrent access scenarios.
  */
+@OptIn(Incubating::class)
 internal class SessionManagerTest {
     @MockK
     lateinit var timeoutHandler: SessionIdTimeoutHandler

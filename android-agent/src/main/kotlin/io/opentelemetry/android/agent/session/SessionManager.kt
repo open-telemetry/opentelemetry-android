@@ -55,6 +55,7 @@ internal class SessionManager(
     override fun getSessionId(): String = updateSession(recordUserInteraction = false) ?: invalidSession.id
 
     // Under the lock, so a rotation cannot pair the old session with the new session's timeout.
+    @Incubating
     override fun peekSessionId(): String? = synchronized(lock) { session.takeUnless { sessionHasExpired(it) }?.id }
 
     override fun recordUserInteraction() {
