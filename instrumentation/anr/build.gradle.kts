@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android ANR instrumentation"
@@ -30,4 +31,8 @@ dependencies {
     implementation(libs.opentelemetry.sdk)
     implementation(libs.opentelemetry.instrumentation.api)
     testImplementation(project(":test-common"))
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.anr")
 }
