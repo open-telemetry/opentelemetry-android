@@ -9,6 +9,8 @@ import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.agent.session.InMemorySessionStorage
 import io.opentelemetry.android.agent.session.SessionStorage
 import io.opentelemetry.android.config.OtelRumConfig
+import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
+import io.opentelemetry.android.instrumentation.applifecycle.AppLifecycleInstrumentation
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
 import kotlin.time.Duration
@@ -22,6 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(Incubating::class)
 class SessionConfiguration internal constructor(
     private val rumConfig: OtelRumConfig,
+    private val instrumentationLoader: AndroidInstrumentationLoader,
 ) {
     /**
      * Whether the global span and log appenders should automatically inject the `session.id`
@@ -36,6 +39,10 @@ class SessionConfiguration internal constructor(
             } else {
                 rumConfig.disableSessionId()
             }
+            // Without session IDs, `background` is neither given one nor dropped for lacking one.
+            instrumentationLoader
+                .getByType(AppLifecycleInstrumentation::class.java)
+                ?.includeSessionId = value
         }
 
     /**
@@ -52,6 +59,8 @@ class SessionConfiguration internal constructor(
     /**
      * Sets a custom [SessionProvider] that controls the session ID.
      * When set, this overrides default session generation and timeout handling.
+     * Implement [io.opentelemetry.android.session.PassiveSessionProvider] too, so that the
+     * `background` lifecycle event reads the session without starting or rotating one.
      */
     var sessionProvider: SessionProvider? = null
 
