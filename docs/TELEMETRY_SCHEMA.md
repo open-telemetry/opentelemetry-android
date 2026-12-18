@@ -83,10 +83,19 @@ signals:
 
 2. Add `testImplementation(project(":test-common"))` where absent. Register a capture
    fixture from `io.opentelemetry.android.test.common` in each captured test class:
-   `@get:Rule val telemetry = OpenTelemetryTestRule()` for JUnit 4,
-   `@RegisterExtension val telemetry = OpenTelemetryTestExtension.create()` for JUnit 5,
-   or `@get:Rule val telemetry = OpenTelemetryRumRule()` for emulator tests.
-   JUnit 5 tests keep JUnit 5. Creating a fixture manually in setup does not register it.
+   `@get:Rule val telemetry = OpenTelemetryTestRule()` for JUnit 4 or
+   `@get:Rule val telemetry = OpenTelemetryRumRule()` for emulator tests.
+   JUnit 5 tests keep JUnit 5 and register the extension in a companion object so
+   SDK setup and cleanup callbacks run:
+
+   ```kotlin
+   private companion object {
+       @RegisterExtension
+       val otelTesting: OpenTelemetryTestExtension = OpenTelemetryTestExtension.create()
+   }
+   ```
+
+   Creating a fixture manually in setup does not register it.
 3. Use the fixture's SDK when exercising production code, and emit through the module's
    production scope (such as `otel.session` for sessions). Replace test-only logger or
    tracer scopes in captured tests. Ensure the tests trigger every span and log-record
