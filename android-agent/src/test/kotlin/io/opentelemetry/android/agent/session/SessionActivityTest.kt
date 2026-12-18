@@ -7,6 +7,7 @@ package io.opentelemetry.android.agent.session
 
 import io.mockk.every
 import io.mockk.spyk
+import io.opentelemetry.android.Incubating
 import io.opentelemetry.android.SessionIdRatioBasedSampler
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
@@ -30,6 +31,7 @@ import java.util.concurrent.locks.LockSupport
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
+@OptIn(Incubating::class)
 class SessionActivityTest {
     private val clock = TestClock.create()
     private val timeout = SessionIdTimeoutHandler(clock, 15.minutes)
