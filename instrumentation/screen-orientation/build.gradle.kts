@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android Screen Orientation instrumentation"
@@ -23,4 +24,8 @@ dependencies {
     implementation(project(":agent-api-ktx"))
     implementation(project(":semconv"))
     testImplementation(project(":test-common"))
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.screen_orientation")
 }
