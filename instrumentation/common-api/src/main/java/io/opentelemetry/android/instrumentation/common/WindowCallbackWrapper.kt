@@ -86,7 +86,7 @@ class WindowCallbackWrapper private constructor(
                 windowMap[window]!!.isInHierarchyForWindow = true
             } else {
                 if (!windowMap[window]!!.isInHierarchyForWindow) {
-                    window.callback = windowMap[window]!!
+                    window.callback = WindowCallbackWrapper(window.callback)
                     windowMap[window]!!.isInHierarchyForWindow = true
                 }
             }
@@ -107,6 +107,7 @@ class WindowCallbackWrapper private constructor(
             wrapper.callbackMap.remove(key)
             if (wrapper.callbackMap.isEmpty() && window.callback is WindowCallbackWrapper) {
                 window.callback = wrapper.unwrap()
+                windowMap.remove(window)
                 wrapper.isInHierarchyForWindow = false
             }
         }
