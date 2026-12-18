@@ -13,7 +13,6 @@ import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.InstrumentationActivityCallback
 import io.opentelemetry.android.openTelemetryKotlin
 
-
 @AutoService(AndroidInstrumentation::class)
 class ViewClickInstrumentation : AndroidInstrumentation {
     override val name: String = "view.click"

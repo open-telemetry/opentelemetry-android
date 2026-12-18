@@ -33,10 +33,9 @@ import java.util.LinkedList
 
 @OptIn(IncubatingApi::class)
 internal class ViewClickEventGenerator(
-    private val eventLogger: Logger
+    private val eventLogger: Logger,
 ) : TouchEventConsumer,
     ToggleableTracker {
-
     @Volatile
     var isActive: Boolean = true
 
