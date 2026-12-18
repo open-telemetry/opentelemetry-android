@@ -11,7 +11,6 @@ import io.mockk.verify
 import io.opentelemetry.android.agent.FakeClock
 import io.opentelemetry.android.agent.FakeInstrumentationLoader
 import io.opentelemetry.android.config.OtelRumConfig
-import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentationLoader
 import io.opentelemetry.android.instrumentation.crash.CrashReporterInstrumentation
 import org.assertj.core.api.Assertions.assertThat
@@ -25,7 +24,7 @@ class InstrumentationConfigurationTest {
     @Before
     fun setUp() {
         rumConfig = mockk()
-        every { rumConfig.setDiskBufferingConfig(any<DiskBufferingConfig>()) } returns rumConfig
+        every { rumConfig.setDiskBufferingConfig(any()) } returns rumConfig
         every { rumConfig.suppressInstrumentation(any<String>()) } returns rumConfig
         every { rumConfig.disableInstrumentationDiscovery() } returns rumConfig
         otelConfig =

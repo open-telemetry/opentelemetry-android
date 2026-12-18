@@ -13,6 +13,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.File
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 class DiskBufferingConfigTest {
@@ -35,8 +36,13 @@ class DiskBufferingConfigTest {
 
     @Test
     fun `dsl defaults match the core defaults`() {
-        assertThat(otelConfig.rumConfig.getDiskBufferingConfig())
-            .isEqualTo(DiskBufferingConfig.create(enabled = true))
+        val actual = otelConfig.rumConfig.getDiskBufferingConfig()
+        val coreDefaults = OtelRumConfig().getDiskBufferingConfig()
+
+        assertThat(actual)
+            .usingRecursiveComparison()
+            .ignoringFields("enabled")
+            .isEqualTo(coreDefaults)
     }
 
     @Test
@@ -64,17 +70,22 @@ class DiskBufferingConfigTest {
             maxCacheSize = 5 * 1024 * 1024
             exportPeriod = 30.seconds
             telemetryStorageDir = bufferDir
+            maxFileAgeForWrite = 40.seconds
+            minFileAgeForRead = 50.seconds
+            maxFileAgeForRead = 24.hours
+            maxCacheFileSize = 2 * 1024
         }
 
-        assertThat(otelConfig.rumConfig.getDiskBufferingConfig())
-            .isEqualTo(
-                DiskBufferingConfig.create(
-                    enabled = true,
-                    maxCacheSize = 5 * 1024 * 1024,
-                    signalsBufferDir = bufferDir,
-                    exportPeriodMillis = 30_000,
-                ),
-            )
+        with(otelConfig.rumConfig.getDiskBufferingConfig()) {
+            assertThat(enabled).isTrue
+            assertThat(maxCacheSize).isEqualTo(5 * 1024 * 1024)
+            assertThat(signalsBufferDir).isEqualTo(bufferDir)
+            assertThat(exportPeriodMillis).isEqualTo(30_000)
+            assertThat(maxFileAgeForWriteMillis).isEqualTo(40_000)
+            assertThat(minFileAgeForReadMillis).isEqualTo(50_000)
+            assertThat(maxFileAgeForReadMillis).isEqualTo(24 * 60 * 60 * 1000)
+            assertThat(maxCacheFileSize).isEqualTo(2 * 1024)
+        }
     }
 
     @Test

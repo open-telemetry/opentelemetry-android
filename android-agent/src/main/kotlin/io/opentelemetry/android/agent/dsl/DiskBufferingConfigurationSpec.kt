@@ -7,10 +7,10 @@ package io.opentelemetry.android.agent.dsl
 
 import io.opentelemetry.android.agent.dsl.instrumentation.CanBeEnabledAndDisabled
 import io.opentelemetry.android.config.OtelRumConfig
-import io.opentelemetry.android.features.diskbuffering.DEFAULT_MAX_CACHE_SIZE
 import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import java.io.File
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -28,7 +28,7 @@ class DiskBufferingConfigurationSpec internal constructor(
      * This budget is split evenly three ways, so spans, logs, and metrics each get a third of
      * the value set here, regardless of which signals the application actually emits.
      */
-    var maxCacheSize: Int = DEFAULT_MAX_CACHE_SIZE
+    var maxCacheSize: Int = 10 * 1024 * 1024
 
     /**
      * How often buffered telemetry is read back from disk and exported. Must be greater than zero.
@@ -41,6 +41,29 @@ class DiskBufferingConfigurationSpec internal constructor(
      * of spans, logs, or metrics. By default the application's cache directory is used.
      */
     var telemetryStorageDir: File? = null
+
+    /**
+     * The maximum age of a file, measured from its creation, during which new telemetry may be
+     * appended to it.
+     */
+    var maxFileAgeForWrite: Duration = 30.seconds
+
+    /**
+     * The minimum age of a file, measured from its creation, before its buffered telemetry may be
+     * read for export.
+     */
+    var minFileAgeForRead: Duration = 33.seconds
+
+    /**
+     * The maximum age of a file, measured from its creation, during which its buffered telemetry
+     * may be read for export.
+     */
+    var maxFileAgeForRead: Duration = 18.hours
+
+    /**
+     * The maximum size, in bytes, of an individual buffered telemetry file.
+     */
+    var maxCacheFileSize: Int = 1024 * 1024
 
     init {
         applyToRumConfig()
@@ -58,6 +81,10 @@ class DiskBufferingConfigurationSpec internal constructor(
             DiskBufferingConfig.create(
                 enabled = enabled,
                 maxCacheSize = maxCacheSize,
+                maxFileAgeForWriteMillis = maxFileAgeForWrite.inWholeMilliseconds,
+                minFileAgeForReadMillis = minFileAgeForRead.inWholeMilliseconds,
+                maxFileAgeForReadMillis = maxFileAgeForRead.inWholeMilliseconds,
+                maxCacheFileSize = maxCacheFileSize,
                 signalsBufferDir = telemetryStorageDir,
                 exportPeriodMillis = exportPeriod.inWholeMilliseconds,
             ),
