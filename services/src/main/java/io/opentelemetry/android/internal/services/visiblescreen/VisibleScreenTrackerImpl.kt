@@ -33,10 +33,10 @@ import java.util.concurrent.atomic.AtomicReference
 internal class VisibleScreenTrackerImpl internal constructor(
     context: Context,
 ) : VisibleScreenTracker {
-    private val lastResumedActivity = AtomicReference<String>()
-    private val previouslyLastResumedActivity = AtomicReference<String>()
-    private val lastResumedFragment = AtomicReference<String>()
-    private val previouslyLastResumedFragment = AtomicReference<String?>()
+    private val lastResumedActivity = AtomicReference<TrackedScreen?>()
+    private val previouslyLastResumedActivity = AtomicReference<TrackedScreen?>()
+    private val lastResumedFragment = AtomicReference<TrackedScreen?>()
+    private val previouslyLastResumedFragment = AtomicReference<TrackedScreen?>()
     private val activityLifecycleTracker by lazy { buildActivitiesTracker() }
     private val fragmentLifecycleTrackerRegisterer by lazy { buildFragmentsTrackerRegisterer() }
 
@@ -69,31 +69,32 @@ internal class VisibleScreenTrackerImpl internal constructor(
         get() {
             val previouslyLastFragment = previouslyLastResumedFragment.get()
             if (previouslyLastFragment != null) {
-                return previouslyLastFragment
+                return previouslyLastFragment.name
             }
-            return previouslyLastResumedActivity.get()
+            return previouslyLastResumedActivity.get()?.name
         }
 
     override val currentlyVisibleScreen: String
         get() {
             val lastFragment = lastResumedFragment.get()
             if (lastFragment != null) {
-                return lastFragment
+                return lastFragment.name
             }
             val lastActivity = lastResumedActivity.get()
             if (lastActivity != null) {
-                return lastActivity
+                return lastActivity.name
             }
             return "unknown"
         }
 
     override fun activityResumed(activity: Activity) {
-        lastResumedActivity.set(activity.javaClass.simpleName)
+        lastResumedActivity.set(TrackedScreen.from(activity))
     }
 
     override fun activityPaused(activity: Activity) {
-        previouslyLastResumedActivity.set(activity.javaClass.simpleName)
-        lastResumedActivity.compareAndSet(activity.javaClass.simpleName, null)
+        val tracked = TrackedScreen.from(activity)
+        previouslyLastResumedActivity.set(tracked)
+        clearIfMatches(lastResumedActivity, tracked)
     }
 
     override fun fragmentResumed(fragment: Fragment) {
@@ -105,7 +106,7 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is DialogFragment) {
             previouslyLastResumedFragment.set(lastResumedFragment.get())
         }
-        lastResumedFragment.set(fragment.javaClass.simpleName)
+        lastResumedFragment.set(TrackedScreen.from(fragment))
     }
 
     override fun fragmentPaused(fragment: Fragment) {
@@ -113,12 +114,33 @@ internal class VisibleScreenTrackerImpl internal constructor(
         if (fragment is NavHost) {
             return
         }
+        val tracked = TrackedScreen.from(fragment)
         if (fragment is DialogFragment) {
             lastResumedFragment.set(previouslyLastResumedFragment.get())
         } else {
-            lastResumedFragment.compareAndSet(fragment.javaClass.simpleName, null)
+            clearIfMatches(lastResumedFragment, tracked)
         }
-        previouslyLastResumedFragment.set(fragment.javaClass.simpleName)
+        previouslyLastResumedFragment.set(tracked)
+    }
+
+    private fun clearIfMatches(
+        ref: AtomicReference<TrackedScreen?>,
+        expected: TrackedScreen,
+    ) {
+        while (true) {
+            val current = ref.get() ?: return
+            if (current != expected) return
+            if (ref.compareAndSet(current, null)) return
+        }
+    }
+
+    private data class TrackedScreen(
+        val identity: Int,
+        val name: String,
+    ) {
+        companion object {
+            fun from(screen: Any): TrackedScreen = TrackedScreen(System.identityHashCode(screen), screen.javaClass.simpleName)
+        }
     }
 
     override fun close() {

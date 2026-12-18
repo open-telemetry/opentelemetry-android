@@ -210,8 +210,48 @@ internal class VisibleScreenTrackerTest {
         )
     }
 
+    @Test
+    fun sameSimpleNameDifferentClassesDoNotClearEachOther() {
+        val visibleScreenTracker = this.visibleScreenService
+        val fragmentA = ContainerA.SameNameFragment()
+        val fragmentB = ContainerB.SameNameFragment()
+
+        visibleScreenTracker.fragmentResumed(fragmentA)
+        visibleScreenTracker.fragmentResumed(fragmentB)
+        visibleScreenTracker.fragmentPaused(fragmentA)
+
+        assertEquals("SameNameFragment", visibleScreenTracker.currentlyVisibleScreen)
+
+        visibleScreenTracker.fragmentPaused(fragmentB)
+        assertEquals("unknown", visibleScreenTracker.currentlyVisibleScreen)
+    }
+
+    @Test
+    fun sameClassDifferentInstancesDoNotClearEachOther() {
+        val visibleScreenTracker = this.visibleScreenService
+        val fragment1 = ContainerA.SameNameFragment()
+        val fragment2 = ContainerA.SameNameFragment()
+
+        visibleScreenTracker.fragmentResumed(fragment1)
+        visibleScreenTracker.fragmentResumed(fragment2)
+        visibleScreenTracker.fragmentPaused(fragment1)
+
+        assertEquals("SameNameFragment", visibleScreenTracker.currentlyVisibleScreen)
+
+        visibleScreenTracker.fragmentPaused(fragment2)
+        assertEquals("unknown", visibleScreenTracker.currentlyVisibleScreen)
+    }
+
     private val visibleScreenService: VisibleScreenTracker
         get() = VisibleScreenTrackerImpl(application)
+
+    private class ContainerA {
+        class SameNameFragment : Fragment()
+    }
+
+    private class ContainerB {
+        class SameNameFragment : Fragment()
+    }
 
     private abstract class CustomNavHostFragment :
         Fragment(),
