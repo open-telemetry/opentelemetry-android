@@ -63,3 +63,42 @@ signals:
         type: string
         registry: none
 ```
+
+## Onboard a module
+
+1. Apply `id("otel.android.telemetry-docs")` in each Gradle project whose tests
+   will be captured. Declare the module's production instrumentation scopes with
+   `telemetryDocs { scopeNames("<scope>") }`; the merger matches scopes exactly.
+   For example, startup uses:
+
+   ```kotlin
+   plugins {
+       id("otel.android.telemetry-docs")
+   }
+
+   telemetryDocs {
+       scopeNames("otel.initialization.events")
+   }
+   ```
+
+2. Add `testImplementation(project(":test-common"))` where absent. Register a capture
+   fixture from `io.opentelemetry.android.test.common` in each captured test class:
+   `@get:Rule val telemetry = OpenTelemetryTestRule()` for JUnit 4,
+   `@RegisterExtension val telemetry = OpenTelemetryTestExtension.create()` for JUnit 5,
+   or `@get:Rule val telemetry = OpenTelemetryRumRule()` for emulator tests.
+   JUnit 5 tests keep JUnit 5. Creating a fixture manually in setup does not register it.
+3. Use the fixture's SDK when exercising production code, and emit through the module's
+   production scope (such as `otel.session` for sessions). Replace test-only logger or
+   tracer scopes in captured tests. Ensure the tests trigger every span and log-record
+   group the module emits, including events.
+4. Remove teardown clears such as `@After` or `@AfterEach` calls to `clearSpans()` or
+   `clearLogRecords()` from captured classes, so observations survive until capture.
+   The fixture owns capture and reset. Intermediate clears can stay when other captured
+   tests cover the affected signal groups.
+5. Find the module's merge task with `./gradlew tasks --group documentation`, then run
+   its capture tests and merge task together with `-PcollectTelemetryDocs=true`.
+   For startup, run
+   `./gradlew :instrumentation:startup:testDebugUnitTest -PcollectTelemetryDocs=true :mergeStartupTelemetryDocs`.
+   Capture fresh observations for every module being merged. Commit the generated
+   `telemetry.yaml` beside the module's README and rerun the command to verify it stays
+   unchanged. Run `./gradlew spotlessApply` and `./gradlew check` before submission.
