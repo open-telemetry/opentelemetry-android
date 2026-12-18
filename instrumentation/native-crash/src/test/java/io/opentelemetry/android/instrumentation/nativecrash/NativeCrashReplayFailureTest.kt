@@ -498,6 +498,7 @@ class NativeCrashReplayFailureTest {
             store,
             mockk<OpenTelemetryRum> {
                 every { openTelemetry } returns otelTesting.openTelemetry
+                every { androidClock } returns TestAndroidClock
             },
         )
 

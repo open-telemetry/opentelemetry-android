@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":services"))
     implementation(project(":common"))
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":instrumentation:android-instrumentation"))
     implementation(project(":semconv"))
     implementation(project(":instrumentation:common-api"))

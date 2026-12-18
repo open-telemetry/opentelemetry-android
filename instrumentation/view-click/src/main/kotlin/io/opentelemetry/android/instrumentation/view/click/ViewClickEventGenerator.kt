@@ -23,21 +23,20 @@ import io.opentelemetry.android.semconv.events.AppScreenScrollEvent
 import io.opentelemetry.android.semconv.events.AppWidgetFlingEvent
 import io.opentelemetry.android.semconv.events.AppWidgetLongpressEvent
 import io.opentelemetry.android.semconv.events.AppWidgetScrollEvent
-import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.events.AppScreenClickEvent
 import io.opentelemetry.kotlin.semconv.events.AppWidgetClickEvent
 import java.lang.ref.WeakReference
 import java.util.LinkedList
-import io.opentelemetry.kotlin.logging.Logger as KotlinLogger
 
 @OptIn(IncubatingApi::class)
 internal class ViewClickEventGenerator(
-    private val eventLogger: Logger,
-    private val clickEventLogger: KotlinLogger,
+    private val eventLogger: Logger
 ) : TouchEventConsumer,
     ToggleableTracker {
+
     @Volatile
     var isActive: Boolean = true
 
@@ -142,7 +141,19 @@ internal class ViewClickEventGenerator(
     override fun startTracking(window: Window) {
         synchronized(lock) {
             if (!isActive) return
+            val previousWindow = windowRef?.get()
+            if (previousWindow != null && previousWindow !== window) {
+                unwrapWindow(previousWindow)
+            }
             windowRef = WeakReference(window)
+
+            var currentCallback = window.callback
+            while (currentCallback is WindowCallbackWrapper) {
+                if (currentCallback.isOwnedBy(this)) {
+                    return
+                }
+                currentCallback = currentCallback.unwrap()
+            }
             WindowCallbackWrapper.registerConsumer(window, WRAPPER_KEY_VIEW_CLICK, this)
         }
     }
@@ -155,9 +166,17 @@ internal class ViewClickEventGenerator(
         }
     }
 
-    override fun stopTracking() {
+    override fun stopTracking(window: Window?) {
         synchronized(lock) {
-            stopTrackingInternal()
+            if (window == null) {
+                stopTrackingInternal()
+                return
+            }
+            if (windowRef?.get() === window) {
+                stopTrackingInternal()
+            } else {
+                unwrapWindow(window)
+            }
         }
     }
 
@@ -169,10 +188,18 @@ internal class ViewClickEventGenerator(
     }
 
     private fun stopTrackingInternal() {
+//        windowRef?.get()?.let(::unwrapWindow)
         windowRef?.get()?.run {
             WindowCallbackWrapper.unregisterConsumer(this, WRAPPER_KEY_VIEW_CLICK)
         }
         windowRef = null
+    }
+
+    private fun unwrapWindow(window: Window) {
+        val currentCallback = window.callback
+        if (currentCallback is WindowCallbackWrapper && currentCallback.isOwnedBy(this)) {
+            window.callback = currentCallback.unwrap()
+        }
     }
 
     private fun emitAppScreenClick(
@@ -183,7 +210,7 @@ internal class ViewClickEventGenerator(
         AppScreenClickEvent(
             appScreenCoordinateX = motionEvent.x.toLong(),
             appScreenCoordinateY = motionEvent.y.toLong(),
-        ).emit(clickEventLogger) {
+        ).emit(eventLogger) {
             setPointerAttributes(gesture, clicks)
         }
     }
@@ -198,7 +225,7 @@ internal class ViewClickEventGenerator(
             appScreenCoordinateY = view.y.toLong(),
             appWidgetId = view.id.toString(),
             appWidgetName = viewToName(view),
-        ).emit(clickEventLogger) {
+        ).emit(eventLogger) {
             setPointerAttributes(gesture, clicks)
         }
     }

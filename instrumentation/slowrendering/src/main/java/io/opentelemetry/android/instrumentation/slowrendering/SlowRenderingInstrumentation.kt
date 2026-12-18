@@ -13,7 +13,7 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
-import io.opentelemetry.kotlin.toOtelKotlinApi
+import io.opentelemetry.android.openTelemetryKotlin
 import java.time.Duration
 
 internal const val SLOW_THRESHOLD_MS = 16
@@ -80,8 +80,7 @@ class SlowRenderingInstrumentation : AndroidInstrumentation {
         }
 
         val logger =
-            openTelemetryRum.openTelemetry
-                .toOtelKotlinApi()
+            openTelemetryRum.openTelemetryKotlin
                 .loggerProvider
                 .getLogger("app.jank")
         var jankReporter: JankReporter = EventJankReporter(logger, SLOW_THRESHOLD_MS / 1000.0, debugVerbose)

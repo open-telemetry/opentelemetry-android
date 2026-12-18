@@ -10,5 +10,5 @@ import android.view.Window
 interface ToggleableTracker {
     fun startTracking(window: Window)
 
-    fun stopTracking()
+    fun stopTracking(window: Window?)
 }

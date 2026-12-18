@@ -111,6 +111,22 @@ internal class AndroidResourceTest {
     }
 
     @Test
+    fun `fall back to default app name when label is missing or blank`() {
+        for (label in listOf(null, "", "   ")) {
+            appInfo =
+                ApplicationInfo().apply {
+                    labelRes = 0
+                    nonLocalizedLabel = label
+                }
+            every { ctx.applicationContext.applicationInfo } returns appInfo
+
+            assertResourceMatches(
+                extraAttributes = mapOf(stringKey(SERVICE_NAME) to "unknown_service:android"),
+            )
+        }
+    }
+
+    @Test
     fun testProblematicContext() {
         every { ctx.applicationContext.applicationInfo } throws SecurityException("cannot do that")
         every { ctx.applicationContext.resources } throws SecurityException("boom")

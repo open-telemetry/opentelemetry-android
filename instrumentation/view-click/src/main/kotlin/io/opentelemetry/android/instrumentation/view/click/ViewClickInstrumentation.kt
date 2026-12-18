@@ -11,7 +11,8 @@ import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.common.InstrumentationActivityCallback
-import io.opentelemetry.kotlin.toOtelKotlinApi
+import io.opentelemetry.android.openTelemetryKotlin
+
 
 @AutoService(AndroidInstrumentation::class)
 class ViewClickInstrumentation : AndroidInstrumentation {
@@ -28,10 +29,8 @@ class ViewClickInstrumentation : AndroidInstrumentation {
         val scopeName = "io.opentelemetry.android.instrumentation.view.click"
         val generator =
             ViewClickEventGenerator(
-                eventLogger = openTelemetryRum.openTelemetry.logsBridge.get(scopeName),
-                clickEventLogger =
-                    openTelemetryRum.openTelemetry
-                        .toOtelKotlinApi()
+                eventLogger =
+                    openTelemetryRum.openTelemetryKotlin
                         .loggerProvider
                         .getLogger(scopeName),
             )

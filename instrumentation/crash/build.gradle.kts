@@ -21,10 +21,12 @@ dependencies {
     implementation(project(":session"))
     implementation(project(":instrumentation:common-api"))
     implementation(project(":agent-api"))
+    implementation(project(":agent-api-ktx"))
     implementation(project(":semconv"))
     implementation(libs.androidx.core)
     implementation(libs.opentelemetry.semconv.kotlin)
     implementation(libs.opentelemetry.instrumentation.api)
     testImplementation(libs.awaitility)
+    testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.robolectric)
 }

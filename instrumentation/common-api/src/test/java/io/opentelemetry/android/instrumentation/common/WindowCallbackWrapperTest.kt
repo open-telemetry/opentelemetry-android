@@ -68,7 +68,7 @@ class WindowCallbackWrapperTest {
             )
         }
 
-        override fun stopTracking() {
+        override fun stopTracking(window: Window?) {
             reference?.get()?.run {
                 WindowCallbackWrapper.unregisterConsumer(this, key)
             }
@@ -376,7 +376,7 @@ class WindowCallbackWrapperTest {
             }
         }
 
-        override fun stopTracking() {
+        override fun stopTracking(window: Window?) {
         }
     }
 }

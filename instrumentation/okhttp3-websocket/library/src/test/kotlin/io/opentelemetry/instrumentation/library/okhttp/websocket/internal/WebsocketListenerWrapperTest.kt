@@ -111,6 +111,28 @@ internal class WebsocketListenerWrapperTest {
     }
 
     @Test
+    fun testTextMessageSizeUsesUtf8Bytes() {
+        val msg = "hé界🙂"
+        every { delegateListener.onMessage(webSocket, msg) } returns Unit
+
+        wrapper.onMessage(webSocket, msg)
+
+        assertThat(otelTesting.logRecords.single())
+            .hasAttributesSatisfying(equalTo(WEBSOCKET_MESSAGE_SIZE_KEY, 10L))
+    }
+
+    @Test
+    fun testTextMessageSizeCountsReplacementBytesForUnpairedSurrogates() {
+        val msg = "\uD800🙂\uDC00"
+        every { delegateListener.onMessage(webSocket, msg) } returns Unit
+
+        wrapper.onMessage(webSocket, msg)
+
+        assertThat(otelTesting.logRecords.single())
+            .hasAttributesSatisfying(equalTo(WEBSOCKET_MESSAGE_SIZE_KEY, 6L))
+    }
+
+    @Test
     fun testOnMessageByteEvent() {
         val bytesMessage = "Binary data".encodeUtf8()
         every { delegateListener.onMessage(webSocket, bytesMessage) } returns Unit
@@ -132,6 +154,18 @@ internal class WebsocketListenerWrapperTest {
             )
 
         verify(exactly = 1) { delegateListener.onMessage(webSocket, bytesMessage) }
+    }
+
+    @Test
+    fun onClosingDelegatesWithoutEmittingACloseEvent() {
+        val code = 1001
+        val reason = "going away"
+        every { delegateListener.onClosing(webSocket, code, reason) } returns Unit
+
+        wrapper.onClosing(webSocket, code, reason)
+
+        verify(exactly = 1) { delegateListener.onClosing(webSocket, code, reason) }
+        assertThat(otelTesting.logRecords).isEmpty()
     }
 
     @Test

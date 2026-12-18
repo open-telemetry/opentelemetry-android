@@ -10,7 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import io.opentelemetry.android.semconv.events.DevicePowerSaveModeChangeEvent
-import io.opentelemetry.api.logs.Logger
+import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.logging.Logger
 
 /**
  * Detects and logs changes to the device's power save (battery saver) mode.
@@ -21,6 +22,7 @@ import io.opentelemetry.api.logs.Logger
  * @param powerManager The [PowerManager] used to read the current power save mode state.
  * @param logger The [Logger] instance used to record power save mode change events.
  */
+@OptIn(ExperimentalApi::class)
 internal class PowerSaveModeDetector(
     private val powerManager: PowerManager,
     private val logger: Logger,

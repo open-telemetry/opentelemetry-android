@@ -15,5 +15,4 @@ android {
 
 dependencies {
     api(platform(libs.opentelemetry.platform.alpha)) // Required for sonatype publishing
-    implementation(libs.opentelemetry.sdk)
 }

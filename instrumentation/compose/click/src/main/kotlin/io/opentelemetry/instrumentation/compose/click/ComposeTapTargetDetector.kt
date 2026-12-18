@@ -49,6 +49,7 @@ internal class ComposeTapTargetDetector(
                                 view as Owner,
                                 x,
                                 y,
+                                target,
                             )
                     } catch (_: Throwable) {
                         // We rely on visibility suppression to access internal fields and
@@ -64,10 +65,11 @@ internal class ComposeTapTargetDetector(
         owner: Owner,
         x: Float,
         y: Float,
+        initialTarget: LayoutNode? = null,
     ): LayoutNode? {
         val queue = LinkedList<LayoutNode>()
         queue.addFirst(owner.root)
-        var target: LayoutNode? = null
+        var target: LayoutNode? = initialTarget
 
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()

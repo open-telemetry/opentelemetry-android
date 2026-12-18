@@ -19,6 +19,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URLConnection
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -29,6 +30,7 @@ object HttpUrlReplacements {
     private val logger: Logger = Logger.getLogger("HttpUrlReplacements")
     private const val UNKNOWN_RESPONSE_CODE: Int = -1
 
+    @Volatile
     private var httpURLInstrumenter: Instrumenter<URLConnection, Int>? = null
 
     @JvmStatic
@@ -36,11 +38,7 @@ object HttpUrlReplacements {
         // Ensure ending of un-ended spans while connection is still alive
         // If disconnect is not called, harvester thread if scheduled, takes care of ending any
         // un-ended spans.
-        val info = activeURLConnections[connection]
-        if (info != null && !info.reported) {
-            reportWithResponseCode(connection)
-        }
-
+        reportWithResponseCode(connection)
         connection.disconnect()
     }
 
@@ -286,12 +284,19 @@ object HttpUrlReplacements {
         connection: URLConnection,
         exception: IOException,
     ) {
-        endTracing(connection, UNKNOWN_RESPONSE_CODE, exception)
+        val info = activeURLConnections[connection] ?: return
+        endTracing(connection, info, UNKNOWN_RESPONSE_CODE, exception)
     }
 
-    private fun reportWithResponseCode(connection: HttpURLConnection) {
+    private fun reportWithResponseCode(
+        connection: HttpURLConnection,
+        info: HttpURLConnectionInfo? = activeURLConnections[connection],
+    ) {
+        if (info == null || info.reported.get()) {
+            return
+        }
         try {
-            endTracing(connection, connection.getResponseCode(), null)
+            endTracing(connection, info, connection.getResponseCode(), null)
         } catch (exception: IOException) {
             logger.log(
                 Level.FINE,
@@ -307,15 +312,16 @@ object HttpUrlReplacements {
 
     private fun endTracing(
         connection: URLConnection,
+        info: HttpURLConnectionInfo,
         responseCode: Int,
         error: Throwable?,
     ) {
-        val info = activeURLConnections[connection]
-        if (info != null && !info.reported) {
-            val context = info.context
-            httpURLInstrumenter?.end(context, connection, responseCode, error)
-            info.reported = true
-            activeURLConnections.remove(connection)
+        if (info.reported.compareAndSet(false, true)) {
+            try {
+                httpURLInstrumenter?.end(info.context, connection, responseCode, error)
+            } finally {
+                activeURLConnections.remove(connection, info)
+            }
         }
     }
 
@@ -365,14 +371,14 @@ object HttpUrlReplacements {
 
     private fun updateLastSeenTime(connection: URLConnection) {
         val info = activeURLConnections[connection]
-        if (info != null && !info.reported) {
+        if (info != null && !info.reported.get()) {
             info.lastSeenTime = SystemClock.uptimeMillis()
         }
     }
 
     private fun markHarvestable(connection: URLConnection) {
         val info = activeURLConnections[connection]
-        if (info != null && !info.reported) {
+        if (info != null && !info.reported.get()) {
             info.harvestable = true
         }
     }
@@ -391,11 +397,8 @@ object HttpUrlReplacements {
         val timeNow = SystemClock.uptimeMillis()
         for (connection in activeURLConnections.keys) {
             val info = activeURLConnections[connection]
-            if (info != null && info.harvestable &&
-                !info.reported && (info.lastSeenTime + timeInterval) < timeNow
-            ) {
-                val httpURLConnection = connection as? HttpURLConnection ?: continue
-                reportWithResponseCode(httpURLConnection)
+            if (connection is HttpURLConnection && info != null && info.isIdleAndUnreported(timeNow, timeInterval)) {
+                reportWithResponseCode(connection, info)
             }
         }
     }
@@ -403,9 +406,17 @@ object HttpUrlReplacements {
     internal class HttpURLConnectionInfo(
         val context: Context,
     ) {
+        @Volatile
         var lastSeenTime: Long = SystemClock.uptimeMillis()
-        var reported = false
+        val reported = AtomicBoolean(false)
+
+        @Volatile
         var harvestable = false
+
+        fun isIdleAndUnreported(
+            timeNow: Long,
+            timeInterval: Long,
+        ): Boolean = harvestable && !reported.get() && (lastSeenTime + timeInterval) < timeNow
     }
 
     private class InstrumentedInputStream(

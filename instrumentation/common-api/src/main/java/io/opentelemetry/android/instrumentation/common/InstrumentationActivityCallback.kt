@@ -22,7 +22,7 @@ class InstrumentationActivityCallback(
 
     override fun onActivityPaused(activity: Activity) {
         if (!isActive) return
-        toggleableTracker.stopTracking()
+        toggleableTracker.stopTracking(activity.window)
     }
 
     override fun onActivityCreated(

@@ -20,7 +20,6 @@ import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.logs.LoggerProvider
-import io.opentelemetry.sdk.common.Clock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -81,7 +80,7 @@ class SlowRenderingInstrumentationTest {
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns openTelemetry
         every { openTelemetryRum.sessionProvider } returns mockk()
-        every { openTelemetryRum.clock } returns Clock.getDefault()
+        every { openTelemetryRum.androidClock } returns mockk()
         slowRenderingInstrumentation.install(application, openTelemetryRum)
 
         verify {
@@ -100,7 +99,7 @@ class SlowRenderingInstrumentationTest {
         val openTelemetryRum = mockk<OpenTelemetryRum>()
         every { openTelemetryRum.openTelemetry } returns openTelemetry
         every { openTelemetryRum.sessionProvider } returns mockk()
-        every { openTelemetryRum.clock } returns Clock.getDefault()
+        every { openTelemetryRum.androidClock } returns mockk()
         slowRenderingInstrumentation.install(application, openTelemetryRum)
 
         verify { application.registerActivityLifecycleCallbacks(capture(capturedListener)) }

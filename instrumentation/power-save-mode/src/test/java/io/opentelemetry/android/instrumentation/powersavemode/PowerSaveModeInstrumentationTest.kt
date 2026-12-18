@@ -43,6 +43,7 @@ class PowerSaveModeInstrumentationTest {
     @Before
     fun setup() {
         every { openTelemetryRum.openTelemetry } returns openTelemetryRule.openTelemetry
+        every { openTelemetryRum.androidClock } returns TestAndroidClock
     }
 
     @After

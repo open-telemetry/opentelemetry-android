@@ -26,7 +26,7 @@ class WindowCallbackWrapper private constructor(
 
     /**
      * If this callback is not the outermost wrapper for the window,
-     * then it needs to know whether it was already wrapping thw window or not
+     * then it needs to know whether it was already wrapping the window or not
      */
     private var isInHierarchyForWindow = false
 
@@ -65,6 +65,8 @@ class WindowCallbackWrapper private constructor(
     ): ActionMode? = this.callback.onWindowStartingActionMode(callback, type)
 
     fun unwrap(): Callback = callback
+
+    fun isOwnedBy(consumer: TouchEventConsumer): Boolean = consumer in callbackMap.values
 
     @VisibleForTesting
     internal fun keys(): List<String> = callbackMap.keys.toList()
