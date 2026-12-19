@@ -187,7 +187,6 @@ internal class ViewClickEventGenerator(
     }
 
     private fun stopTrackingInternal() {
-//        windowRef?.get()?.let(::unwrapWindow)
         windowRef?.get()?.run {
             WindowCallbackWrapper.unregisterConsumer(this, WRAPPER_KEY_VIEW_CLICK)
         }

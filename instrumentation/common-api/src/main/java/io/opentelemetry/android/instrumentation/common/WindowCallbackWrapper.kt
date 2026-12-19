@@ -24,12 +24,6 @@ class WindowCallbackWrapper private constructor(
 ) : Callback by callback {
     private val callbackMap = LinkedHashMap<String, TouchEventConsumer>()
 
-    /**
-     * If this callback is not the outermost wrapper for the window,
-     * then it needs to know whether it was already wrapping the window or not
-     */
-    private var isInHierarchyForWindow = false
-
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
         val consumers = callbackMap.values.toList()
         for (touchConsumer in consumers) {
@@ -83,12 +77,6 @@ class WindowCallbackWrapper private constructor(
             if (windowMap[window] == null) {
                 windowMap[window] = WindowCallbackWrapper(window.callback)
                 window.callback = windowMap[window]!!
-                windowMap[window]!!.isInHierarchyForWindow = true
-            } else {
-                if (!windowMap[window]!!.isInHierarchyForWindow) {
-                    window.callback = WindowCallbackWrapper(window.callback)
-                    windowMap[window]!!.isInHierarchyForWindow = true
-                }
             }
             val wrapper = windowMap[window]!!
             val callbackMap = wrapper.callbackMap
@@ -108,7 +96,6 @@ class WindowCallbackWrapper private constructor(
             if (wrapper.callbackMap.isEmpty() && window.callback is WindowCallbackWrapper) {
                 window.callback = wrapper.unwrap()
                 windowMap.remove(window)
-                wrapper.isInHierarchyForWindow = false
             }
         }
     }
