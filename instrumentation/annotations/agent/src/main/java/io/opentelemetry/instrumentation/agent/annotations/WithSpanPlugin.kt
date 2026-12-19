@@ -30,10 +30,7 @@ internal class WithSpanPlugin(
     ): DynamicType.Builder<*> {
         var result = builder
         for (method in typeDescription.declaredMethods) {
-            val annotation = method.declaredAnnotations.ofType(WithSpan::class.java)?.load() ?: continue
-            if (!method.isMethod || method.isSynthetic || method.isAbstract || method.isNative || method.isSuspend()) {
-                continue
-            }
+            val annotation = method.withSpan() ?: continue
             val name = annotation.value.ifEmpty { "${typeDescription.simpleName}.${method.name}" }
             val advice =
                 Advice
@@ -45,6 +42,13 @@ internal class WithSpanPlugin(
             result = result.visit(advice.on(ElementMatchers.`is`(method)))
         }
         return result
+    }
+
+    private fun MethodDescription.withSpan(): WithSpan? {
+        if (!isMethod || isSynthetic) return null
+        if (isAbstract || isNative) return null
+        val annotation = declaredAnnotations.ofType(WithSpan::class.java) ?: return null
+        return if (isSuspend()) null else annotation.load()
     }
 
     // A suspend method can return before the operation has actually finished.
