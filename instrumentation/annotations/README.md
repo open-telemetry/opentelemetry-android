@@ -23,11 +23,9 @@ that stays current until the method returns or throws. For example:
 ```kotlin
 import io.opentelemetry.instrumentation.annotations.WithSpan
 
-class Cache {
+class Cache(private val entries: Map<String, String>) {
     @WithSpan
     fun read(key: String): String? = entries[key]
-
-    private val entries = mutableMapOf<String, String>()
 }
 ```
 
