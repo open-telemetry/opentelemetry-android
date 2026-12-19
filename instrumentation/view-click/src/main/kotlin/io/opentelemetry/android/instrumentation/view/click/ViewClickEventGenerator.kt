@@ -10,6 +10,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import io.opentelemetry.android.instrumentation.common.ToggleableTracker
+import io.opentelemetry.android.instrumentation.common.TouchEventConsumer
+import io.opentelemetry.android.instrumentation.common.WindowCallbackWrapper
 import io.opentelemetry.android.instrumentation.view.click.internal.Gesture
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_BUTTON
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_CLICKS
@@ -31,7 +34,8 @@ import java.util.LinkedList
 @OptIn(IncubatingApi::class)
 internal class ViewClickEventGenerator(
     private val eventLogger: Logger,
-) {
+) : TouchEventConsumer,
+    ToggleableTracker {
     @Volatile
     var isActive: Boolean = true
 
@@ -133,7 +137,7 @@ internal class ViewClickEventGenerator(
 
     private val lock = Any()
 
-    fun startTracking(window: Window) {
+    override fun startTracking(window: Window) {
         synchronized(lock) {
             if (!isActive) return
             val previousWindow = windowRef?.get()
@@ -141,6 +145,7 @@ internal class ViewClickEventGenerator(
                 unwrapWindow(previousWindow)
             }
             windowRef = WeakReference(window)
+
             var currentCallback = window.callback
             while (currentCallback is WindowCallbackWrapper) {
                 if (currentCallback.isOwnedBy(this)) {
@@ -148,18 +153,19 @@ internal class ViewClickEventGenerator(
                 }
                 currentCallback = currentCallback.unwrap()
             }
-            window.callback = WindowCallbackWrapper(currentCallback, this)
+            WindowCallbackWrapper.registerConsumer(window, WRAPPER_KEY_VIEW_CLICK, this)
         }
     }
 
-    fun generateClick(motionEvent: MotionEvent?) {
+    override fun consumeEvent(motionEvent: MotionEvent?) {
         if (!isActive || windowRef == null) return
+
         if (motionEvent != null) {
             gestureDetector.onTouchEvent(motionEvent)
         }
     }
 
-    fun stopTracking(window: Window? = null) {
+    override fun stopTracking(window: Window?) {
         synchronized(lock) {
             if (window == null) {
                 stopTrackingInternal()
@@ -181,7 +187,9 @@ internal class ViewClickEventGenerator(
     }
 
     private fun stopTrackingInternal() {
-        windowRef?.get()?.let(::unwrapWindow)
+        windowRef?.get()?.run {
+            WindowCallbackWrapper.unregisterConsumer(this, WRAPPER_KEY_VIEW_CLICK)
+        }
         windowRef = null
     }
 
@@ -384,4 +392,8 @@ internal class ViewClickEventGenerator(
 
     private val View.isVisible: Boolean
         get() = visibility == View.VISIBLE
+
+    companion object {
+        private const val WRAPPER_KEY_VIEW_CLICK = "view-click-wrapper"
+    }
 }
