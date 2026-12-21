@@ -5,6 +5,7 @@
 
 package io.opentelemetry.android.internal.processors
 
+import io.opentelemetry.android.internal.SessionSnapshot
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.AttributeKey.stringKey
@@ -25,8 +26,9 @@ internal class SessionIdLogRecordAppender(
         logRecord: ReadWriteLogRecord,
     ) {
         // Recovered crashes and session-end events can describe a session that is no longer current.
-        if (logRecord.getAttribute(sessionIdKey) == null) {
-            logRecord.setAttribute(sessionIdKey, sessionProvider.getSessionId())
-        }
+        if (logRecord.getAttribute(sessionIdKey) != null) return
+        val snapshot = context.get(SessionSnapshot.KEY)
+        val id = if (snapshot == null) sessionProvider.getSessionId() else snapshot.id ?: return
+        logRecord.setAttribute(sessionIdKey, id)
     }
 }
