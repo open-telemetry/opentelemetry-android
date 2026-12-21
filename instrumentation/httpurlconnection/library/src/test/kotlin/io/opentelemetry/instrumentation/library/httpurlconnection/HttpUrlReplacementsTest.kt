@@ -55,6 +55,73 @@ internal class HttpUrlReplacementsTest {
     }
 
     @Test
+    fun `unknown content type and encoding return null`() {
+        val connection = mockk<URLConnection>()
+        every { connection.contentType } returns null
+        every { connection.contentEncoding } returns null
+
+        assertThat(HttpUrlReplacements.replacementForContentType(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForContentEncoding(connection)).isNull()
+    }
+
+    @Test
+    fun `replacementForContent returns null when no requested type matches`() {
+        val connection = mockk<URLConnection>()
+        val classes = arrayOf<Class<*>?>(String::class.java)
+        every { connection.getContent(classes) } returns null
+
+        assertThat(HttpUrlReplacements.replacementForContent(connection, classes)).isNull()
+    }
+
+    @Test
+    fun `missing headers return null by name and index`() {
+        val connection = mockk<URLConnection>()
+        every { connection.getHeaderField("X-Missing") } returns null
+        every { connection.getHeaderFieldKey(1) } returns null
+        every { connection.getHeaderField(1) } returns null
+
+        assertThat(HttpUrlReplacements.replacementForHeaderField(connection, "X-Missing")).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderFieldKey(connection, 1)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderField(connection, 1)).isNull()
+    }
+
+    @Test
+    fun `HTTP header iteration preserves values and returns null past the last header`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/test")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.getHeaderFieldKey(1) } returns "Content-Type"
+        every { connection.getHeaderField(1) } returns "text/plain"
+        every { connection.getHeaderFieldKey(2) } returns null
+        every { connection.getHeaderField(2) } returns null
+
+        try {
+            assertThat(HttpUrlReplacements.replacementForHttpHeaderFieldKey(connection, 1)).isEqualTo("Content-Type")
+            assertThat(HttpUrlReplacements.replacementForHttpHeaderField(connection, 1)).isEqualTo("text/plain")
+            assertThat(HttpUrlReplacements.replacementForHttpHeaderFieldKey(connection, 2)).isNull()
+            assertThat(HttpUrlReplacements.replacementForHttpHeaderField(connection, 2)).isNull()
+        } finally {
+            HttpUrlReplacements.replacementForDisconnect(connection)
+        }
+    }
+
+    @Test
+    fun `replacementForResponseMessage preserves a null HTTP response message`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/test")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.responseMessage } returns null
+
+        try {
+            assertThat(HttpUrlReplacements.replacementForResponseMessage(connection)).isNull()
+        } finally {
+            HttpUrlReplacements.replacementForDisconnect(connection)
+        }
+    }
+
+    @Test
     fun `replacementForInputStream returns stream directly and closes safely for non-HttpURLConnection`() {
         val connection = mockk<URLConnection>(relaxed = true)
         val bytes = "hello".toByteArray()
