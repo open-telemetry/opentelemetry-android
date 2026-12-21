@@ -61,19 +61,19 @@ object HttpUrlReplacements {
 
     @JvmStatic
     @Throws(IOException::class)
-    fun replacementForContent(connection: URLConnection): Any = replaceThrowable(connection, connection::getContent)
+    fun replacementForContent(connection: URLConnection): Any? = replaceThrowable(connection) { connection.content }
 
     @Throws(IOException::class)
     fun replacementForContent(
         connection: URLConnection,
-        classes: Array<Class<*>?>,
-    ): Any = replaceThrowable(connection) { connection.getContent(classes) }
+        classes: Array<Class<*>?>?,
+    ): Any? = replaceThrowable(connection) { connection.getContent(classes) }
 
     @JvmStatic
-    fun replacementForContentType(connection: URLConnection): String = replace(connection) { connection.contentType }
+    fun replacementForContentType(connection: URLConnection): String? = replace(connection) { connection.contentType }
 
     @JvmStatic
-    fun replacementForContentEncoding(connection: URLConnection): String = replace(connection) { connection.contentEncoding }
+    fun replacementForContentEncoding(connection: URLConnection): String? = replace(connection) { connection.contentEncoding }
 
     @JvmStatic
     fun replacementForContentLength(connection: URLConnection): Int = replace(connection) { connection.contentLength }
@@ -93,31 +93,31 @@ object HttpUrlReplacements {
     @JvmStatic
     fun replacementForHeaderField(
         connection: URLConnection,
-        name: String,
-    ): String = replace(connection) { connection.getHeaderField(name) }
+        name: String?,
+    ): String? = replace(connection) { connection.getHeaderField(name) }
 
     @JvmStatic
-    fun replacementForHeaderFields(connection: URLConnection): MutableMap<String, MutableList<String>> =
+    fun replacementForHeaderFields(connection: URLConnection): MutableMap<String?, MutableList<String>>? =
         replace(connection) { connection.headerFields }
 
     @JvmStatic
     fun replacementForHeaderFieldInt(
         connection: URLConnection,
-        name: String,
+        name: String?,
         default: Int,
     ): Int = replace(connection) { connection.getHeaderFieldInt(name, default) }
 
     @JvmStatic
     fun replacementForHeaderFieldLong(
         connection: URLConnection,
-        name: String,
+        name: String?,
         default: Long,
     ): Long = replace(connection) { getHeaderFieldLong(connection, name, default) }
 
     @JvmStatic
     fun replacementForHeaderFieldDate(
         connection: URLConnection,
-        name: String,
+        name: String?,
         default: Long,
     ): Long {
         // HttpURLConnection also overrides this and that is covered in
@@ -128,7 +128,7 @@ object HttpUrlReplacements {
     @JvmStatic
     fun replacementForHttpHeaderFieldDate(
         connection: HttpURLConnection,
-        name: String,
+        name: String?,
         default: Long,
     ): Long {
         // URLConnection also overrides this and that is covered in replacementForHeaderFieldDate
@@ -140,7 +140,7 @@ object HttpUrlReplacements {
     fun replacementForHeaderFieldKey(
         connection: URLConnection,
         index: Int,
-    ): String {
+    ): String? {
         // HttpURLConnection also overrides this and that is covered in
         // replacementForHttpHeaderFieldKey method.
         return replace(connection) { connection.getHeaderFieldKey(index) }
@@ -150,7 +150,7 @@ object HttpUrlReplacements {
     fun replacementForHttpHeaderFieldKey(
         connection: HttpURLConnection,
         index: Int,
-    ): String {
+    ): String? {
         // URLConnection also overrides this and that is covered in replacementForHeaderFieldKey
         // method.
         return replace(connection) { connection.getHeaderFieldKey(index) }
@@ -160,7 +160,7 @@ object HttpUrlReplacements {
     fun replacementForHeaderField(
         connection: URLConnection,
         index: Int,
-    ): String {
+    ): String? {
         // HttpURLConnection also overrides this and that is covered in
         // replacementForHttpHeaderField method.
         return replace(connection) { connection.getHeaderField(index) }
@@ -170,7 +170,7 @@ object HttpUrlReplacements {
     fun replacementForHttpHeaderField(
         connection: HttpURLConnection,
         index: Int,
-    ): String {
+    ): String? {
         // URLConnection also overrides this and that is covered in replacementForHeaderField
         // method.
         return replace(connection) { connection.getHeaderField(index) }
@@ -185,14 +185,14 @@ object HttpUrlReplacements {
 
     @JvmStatic
     @Throws(IOException::class)
-    fun replacementForResponseMessage(connection: URLConnection): String {
+    fun replacementForResponseMessage(connection: URLConnection): String? {
         val httpURLConnection = connection as? HttpURLConnection ?: return ""
-        return replaceThrowable(connection, httpURLConnection::getResponseMessage)
+        return replaceThrowable(connection) { httpURLConnection.responseMessage }
     }
 
     @JvmStatic
     @Throws(IOException::class)
-    fun replacementForOutputStream(connection: URLConnection): OutputStream =
+    fun replacementForOutputStream(connection: URLConnection): OutputStream? =
         replaceThrowable(
             connection,
             { connection.getOutputStream() },
@@ -389,7 +389,7 @@ object HttpUrlReplacements {
     @RequiresApi(Build.VERSION_CODES.N)
     private fun getHeaderFieldLong(
         connection: URLConnection,
-        name: String,
+        name: String?,
         default: Long,
     ): Long = connection.getHeaderFieldLong(name, default)
 
