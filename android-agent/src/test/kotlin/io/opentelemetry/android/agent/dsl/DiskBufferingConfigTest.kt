@@ -44,6 +44,7 @@ class DiskBufferingConfigTest {
         val spec = otelConfig.diskBufferingConfig
         assertThat(spec.maxCacheSize).isEqualTo(10 * 1024 * 1024)
         assertThat(spec.exportPeriod).isEqualTo(10.seconds)
+        assertThat(spec.maxBatchesPerSignal).isNull()
         assertThat(spec.telemetryStorageDir).isNull()
     }
 
@@ -63,9 +64,11 @@ class DiskBufferingConfigTest {
             enabled(true)
             maxCacheSize = 5 * 1024 * 1024
             exportPeriod = 30.seconds
+            maxBatchesPerSignal = 5
             telemetryStorageDir = bufferDir
         }
 
+        assertThat(otelConfig.rumConfig.maxDiskExportBatchesPerSignal).isEqualTo(5)
         assertThat(otelConfig.rumConfig.getDiskBufferingConfig())
             .isEqualTo(
                 DiskBufferingConfig.create(
