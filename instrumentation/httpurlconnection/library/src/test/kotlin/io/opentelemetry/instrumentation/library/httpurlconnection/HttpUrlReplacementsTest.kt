@@ -299,4 +299,60 @@ internal class HttpUrlReplacementsTest {
 
         assertThat(otelTesting.spans).hasSize(1)
     }
+
+    @Test
+    fun `replacementFor metadata and content methods return null safely`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        every { connection.url } returns URL("http://localhost/nulls")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.content } returns null
+        every { connection.getContent(any()) } returns null
+        every { connection.contentType } returns null
+        every { connection.contentEncoding } returns null
+        every { connection.headerFields } returns null
+        every { connection.responseMessage } returns null
+        every { connection.getOutputStream() } returns null
+
+        assertThat(HttpUrlReplacements.replacementForContent(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForContent(connection, arrayOf(String::class.java))).isNull()
+        assertThat(HttpUrlReplacements.replacementForContentType(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForContentEncoding(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderFields(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForResponseMessage(connection)).isNull()
+        assertThat(HttpUrlReplacements.replacementForOutputStream(connection)).isNull()
+
+        HttpUrlReplacements.replacementForDisconnect(connection)
+        assertThat(otelTesting.spans).hasSize(1)
+    }
+
+    @Test
+    fun `replacementFor header methods return null safely and accept null header name`() {
+        val connection = mockk<HttpURLConnection>(relaxed = true)
+        val urlConnection: URLConnection = connection
+        every { connection.url } returns URL("http://localhost/headers")
+        every { connection.requestMethod } returns "GET"
+        every { connection.responseCode } returns 200
+        every { connection.getHeaderField(any<String>()) } returns null
+        every { connection.getHeaderField(null) } returns "HTTP/1.1 200 OK"
+        every { connection.getHeaderField(any<Int>()) } returns null
+        every { connection.getHeaderFieldKey(any()) } returns null
+        every { connection.getHeaderFieldInt(null, -1) } returns 42
+        every { connection.getHeaderFieldLong(null, -1L) } returns 99L
+        every { connection.getHeaderFieldDate(null, -1L) } returns 1234L
+
+        assertThat(HttpUrlReplacements.replacementForHeaderField(connection, "Missing")).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderField(urlConnection, null)).isEqualTo("HTTP/1.1 200 OK")
+        assertThat(HttpUrlReplacements.replacementForHeaderField(urlConnection, 0)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHttpHeaderField(connection, 0)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderFieldKey(urlConnection, 0)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHttpHeaderFieldKey(connection, 0)).isNull()
+        assertThat(HttpUrlReplacements.replacementForHeaderFieldInt(urlConnection, null, -1)).isEqualTo(42)
+        assertThat(HttpUrlReplacements.replacementForHeaderFieldLong(urlConnection, null, -1L)).isEqualTo(99L)
+        assertThat(HttpUrlReplacements.replacementForHeaderFieldDate(urlConnection, null, -1L)).isEqualTo(1234L)
+        assertThat(HttpUrlReplacements.replacementForHttpHeaderFieldDate(connection, null, -1L)).isEqualTo(1234L)
+
+        HttpUrlReplacements.replacementForDisconnect(connection)
+        assertThat(otelTesting.spans).hasSize(1)
+    }
 }
