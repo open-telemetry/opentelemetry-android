@@ -131,6 +131,7 @@ private fun initOTel(context: Context): OpenTelemetryRum? =
                     enabled(true)
                     maxCacheSize = 5 * 1024 * 1024
                     exportPeriod = 30.seconds
+                    maxBatchesPerSignal = 5 // Optional limit per export period
                 }
                 globalAttributes {
                     Attributes.of(stringKey("demo-version"), "test")

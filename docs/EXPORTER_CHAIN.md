@@ -152,6 +152,13 @@ If `flush()` or `shutdown()` is invoked before delegates are attached, the `Dele
 * Max file size
 * File age thresholds for read/write rotation
 * Optional directory override
+* Export period (10 seconds by default)
+
+By default, each periodic export reads all available batches. To spread a backlog across periods,
+set `maxBatchesPerSignal` in the agent's `diskBuffering {}` block or
+`OtelRumConfig.maxDiskExportBatchesPerSignal` in core. A limit of 5 allows up to 5 batches
+each of spans, metrics, and logs per run. Batch sizes vary, so this does not guarantee a byte rate.
+Unread batches remain subject to the cache size and age limits. Manual exports are unaffected.
 
 ## When To Add Your Own Layer
 
