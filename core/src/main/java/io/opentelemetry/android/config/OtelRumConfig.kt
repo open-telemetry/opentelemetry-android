@@ -5,6 +5,8 @@
 
 package io.opentelemetry.android.config
 
+import android.util.Log
+import io.opentelemetry.android.common.RumConstants.OTEL_RUM_LOG_TAG
 import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig
 import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig.Companion.create
 import io.opentelemetry.api.common.Attributes
@@ -201,6 +203,20 @@ class OtelRumConfig {
         metricsEnabled = false
         return this
     }
+
+    /**
+     * Maximum batches per signal type in each periodic disk export. A null or non-positive
+     * value leaves exports unlimited. Manual exports are unaffected.
+     */
+    var maxDiskExportBatchesPerSignal: Int? = null
+        set(value) {
+            if (value != null && value <= 0) {
+                Log.w(OTEL_RUM_LOG_TAG, "Ignoring non-positive disk export batch limit")
+                field = null
+            } else {
+                field = value
+            }
+        }
 
     fun getDiskBufferingConfig(): DiskBufferingConfig = diskBufferingConfigImpl
 

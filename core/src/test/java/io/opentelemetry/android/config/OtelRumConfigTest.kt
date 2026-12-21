@@ -13,6 +13,18 @@ import java.util.function.Supplier
 
 class OtelRumConfigTest {
     @Test
+    fun `disk exports are unlimited unless a positive batch limit is set`() {
+        val config = OtelRumConfig()
+        assertThat(config.maxDiskExportBatchesPerSignal).isNull()
+        config.maxDiskExportBatchesPerSignal = 2
+        assertThat(config.maxDiskExportBatchesPerSignal).isEqualTo(2)
+        config.maxDiskExportBatchesPerSignal = 0
+        assertThat(config.maxDiskExportBatchesPerSignal).isNull()
+        config.maxDiskExportBatchesPerSignal = -1
+        assertThat(config.maxDiskExportBatchesPerSignal).isNull()
+    }
+
+    @Test
     fun `no global attributes by default`() {
         val config = OtelRumConfig()
         assertThat(config.hasGlobalAttributes()).isFalse()

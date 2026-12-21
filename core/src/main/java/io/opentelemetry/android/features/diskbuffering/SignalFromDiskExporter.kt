@@ -34,9 +34,11 @@ class SignalFromDiskExporter
          * @return `true`, if the exporting completely succeeded, `false` otherwise.
          */
         @WorkerThread
-        fun exportSpansFromDisk(): Boolean =
+        fun exportSpansFromDisk(): Boolean = exportSpansFromDisk(null)
+
+        private fun exportSpansFromDisk(maxBatches: Int?): Boolean =
             if (spanStorage != null && spanExporter != null) {
-                export(spanStorage, spanExporter::export)
+                export(spanStorage, spanExporter::export, maxBatches)
             } else {
                 true
             }
@@ -48,9 +50,11 @@ class SignalFromDiskExporter
          * @return `true`, if the exporting completely succeeded, `false` otherwise.
          */
         @WorkerThread
-        fun exportMetricsFromDisk(): Boolean =
+        fun exportMetricsFromDisk(): Boolean = exportMetricsFromDisk(null)
+
+        private fun exportMetricsFromDisk(maxBatches: Int?): Boolean =
             if (metricStorage != null && metricExporter != null) {
-                export(metricStorage, metricExporter::export)
+                export(metricStorage, metricExporter::export, maxBatches)
             } else {
                 true
             }
@@ -62,27 +66,39 @@ class SignalFromDiskExporter
          * @return `true`, if the exporting completely succeeded, `false` otherwise.
          */
         @WorkerThread
-        fun exportLogsFromDisk(): Boolean =
+        fun exportLogsFromDisk(): Boolean = exportLogsFromDisk(null)
+
+        private fun exportLogsFromDisk(maxBatches: Int?): Boolean =
             if (logStorage != null && logExporter != null) {
-                export(logStorage, logExporter::export)
+                export(logStorage, logExporter::export, maxBatches)
             } else {
                 true
             }
 
         /**
-         * Exports all persisted spans/metrics/logs from the disk and deletes the successfully
-         * consumed batches from the disk. It aborts the exporting on the first failure.
+         * Exports up to [maxBatches] batches, or all available batches when the limit is null.
+         * Stops on the first failure.
          *
          * @return `true`, if the exporting completely succeeded, `false` otherwise.
          */
         private fun <T> export(
             storage: SignalStorage<T>,
             exporter: (MutableCollection<T>) -> CompletableResultCode,
+            maxBatches: Int?,
         ): Boolean {
-            for (batch in storage) {
+            val batches = storage.iterator()
+            var exported = 0
+            while (batches.hasNext()) {
+                val batch = batches.next()
                 val result = exporter(batch).join(exportTimeoutInMillis, TimeUnit.MILLISECONDS)
                 if (!result.isSuccess) {
                     return false
+                }
+                exported++
+                if (exported == maxBatches) {
+                    // Advancing the disk iterator deletes the previous batch but also reads the next.
+                    batches.remove()
+                    break
                 }
             }
             return true
@@ -94,10 +110,13 @@ class SignalFromDiskExporter
          * @return `true`, if all exporting completed successfully, `false` otherwise.`
          */
         @WorkerThread
-        fun exportAllSignalsFromDisk(): Boolean {
-            val successSpans = exportSpansFromDisk()
-            val successMetrics = exportMetricsFromDisk()
-            val successLogs = exportLogsFromDisk()
+        fun exportAllSignalsFromDisk(): Boolean = exportSignalsFromDisk(null)
+
+        @WorkerThread
+        internal fun exportSignalsFromDisk(maxBatchesPerSignal: Int?): Boolean {
+            val successSpans = exportSpansFromDisk(maxBatchesPerSignal)
+            val successMetrics = exportMetricsFromDisk(maxBatchesPerSignal)
+            val successLogs = exportLogsFromDisk(maxBatchesPerSignal)
             return successSpans && successMetrics && successLogs
         }
 

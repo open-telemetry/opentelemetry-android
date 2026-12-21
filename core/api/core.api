@@ -76,6 +76,7 @@ public final class io/opentelemetry/android/config/OtelRumConfig {
 	public final fun getDiskBufferingConfig ()Lio/opentelemetry/android/features/diskbuffering/DiskBufferingConfig;
 	public final fun getGlobalAttributesSupplier ()Ljava/util/function/Supplier;
 	public final fun getLoggingEnabled ()Z
+	public final fun getMaxDiskExportBatchesPerSignal ()Ljava/lang/Integer;
 	public final fun getMetricsEnabled ()Z
 	public final fun getTracingEnabled ()Z
 	public final fun hasGlobalAttributes ()Z
@@ -84,6 +85,7 @@ public final class io/opentelemetry/android/config/OtelRumConfig {
 	public final fun setGlobalAttributes (Lio/opentelemetry/api/common/Attributes;)Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun setGlobalAttributes (Ljava/util/function/Supplier;)Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun setLoggingDisabled ()Lio/opentelemetry/android/config/OtelRumConfig;
+	public final fun setMaxDiskExportBatchesPerSignal (Ljava/lang/Integer;)V
 	public final fun setMetricsDisabled ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun setTracingDisabled ()Lio/opentelemetry/android/config/OtelRumConfig;
 	public final fun shouldDiscoverInstrumentations ()Z

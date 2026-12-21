@@ -653,6 +653,7 @@ class OpenTelemetryRumBuilder internal constructor(
                     it,
                     periodicTaskScheduler.value,
                     config.getDiskBufferingConfig().exportPeriodMillis.milliseconds,
+                    config.maxDiskExportBatchesPerSignal,
                 )
             }
 

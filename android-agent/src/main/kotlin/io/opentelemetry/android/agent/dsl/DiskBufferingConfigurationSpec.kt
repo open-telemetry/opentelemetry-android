@@ -36,6 +36,12 @@ class DiskBufferingConfigurationSpec internal constructor(
     var exportPeriod: Duration = 10.seconds
 
     /**
+     * Maximum batches to send per signal type each [exportPeriod]. Remaining batches stay
+     * on disk for later periods. Null (the default) or non-positive values disable the limit.
+     */
+    var maxBatchesPerSignal: Int? by rumConfig::maxDiskExportBatchesPerSignal
+
+    /**
      * The root directory in which buffered telemetry is stored until it is exported. Each signal
      * type is stored in its own subdirectory of this location, as a directory may only hold one
      * of spans, logs, or metrics. By default the application's cache directory is used.

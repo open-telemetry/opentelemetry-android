@@ -16,13 +16,14 @@ import kotlin.time.Duration.Companion.seconds
 internal class PeriodicExporter(
     private val delegate: SignalFromDiskExporter,
     private val exportPeriod: Duration = 10.seconds,
+    private val maxBatchesPerSignal: Int? = null,
 ) : PeriodicRunnable {
     private val stop: AtomicBoolean = AtomicBoolean(false)
 
     override fun period(): Duration = exportPeriod
 
     override fun run() {
-        if (!delegate.exportAllSignalsFromDisk()) {
+        if (!delegate.exportSignalsFromDisk(maxBatchesPerSignal)) {
             Log.e(OTEL_RUM_LOG_TAG, "Error while exporting signals from disk.")
         }
     }
