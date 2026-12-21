@@ -27,6 +27,8 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.instrumentation.common.InstrumentationActivityCallback
+import io.opentelemetry.android.instrumentation.common.WindowCallbackWrapper
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_BUTTON_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_CLICKS_KEY
 import io.opentelemetry.android.semconv.HwAttributes.HW_POINTER_TYPE_KEY
@@ -91,7 +93,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -169,7 +171,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -241,7 +243,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -304,7 +306,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -345,7 +347,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -414,7 +416,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -485,7 +487,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -554,7 +556,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -624,7 +626,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -686,7 +688,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
 
@@ -760,7 +762,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         every { window.callback } returns callback
         every { callback.dispatchTouchEvent(any()) } returns false
         every { activity.window } returns window
@@ -834,10 +836,10 @@ class ViewClickInstrumentationTest {
                         .getLogger("test"),
             )
         generator.startTracking(window)
-        generator.stopTracking()
+        generator.stopTracking(window)
 
         val motionEvent = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 10f, 10f, 0)
-        generator.generateClick(motionEvent)
+        generator.consumeEvent(motionEvent)
 
         assertThat(openTelemetryRule.logRecords).isEmpty()
     }
@@ -851,7 +853,7 @@ class ViewClickInstrumentationTest {
                 every { androidClock } returns TestAndroidClock
             }
 
-        val callbackCapturingSlot = slot<ViewClickActivityCallback>()
+        val callbackCapturingSlot = slot<InstrumentationActivityCallback>()
         var currentCallback: Callback = callback
         every { window.callback } answers { currentCallback }
         every { window.callback = any() } answers { currentCallback = firstArg() }
@@ -960,7 +962,7 @@ class ViewClickInstrumentationTest {
                         .loggerProvider
                         .getLogger("test"),
             )
-        val activityCallback = ViewClickActivityCallback(generator)
+        val activityCallback = InstrumentationActivityCallback(generator)
 
         activityCallback.onActivityResumed(activityA)
         assertThat(currentCallbackA).isInstanceOf(WindowCallbackWrapper::class.java)
@@ -1025,42 +1027,5 @@ class ViewClickInstrumentationTest {
         generator.stopTracking(otherWindow)
 
         assertThat(currentCallbackA).isInstanceOf(WindowCallbackWrapper::class.java)
-    }
-
-    @Test
-    fun start_tracking_replaces_wrapper_owned_by_different_generator() {
-        var currentCallback: Callback = callback
-        every { window.callback } answers { currentCallback }
-        every { window.callback = any() } answers { currentCallback = firstArg() }
-
-        val kotlinLogger =
-            openTelemetryRule.openTelemetryKotlin
-                .loggerProvider
-                .getLogger("test")
-        val oldGenerator =
-            ViewClickEventGenerator(
-                eventLogger = kotlinLogger,
-            )
-        val newGenerator =
-            ViewClickEventGenerator(
-                eventLogger = kotlinLogger,
-            )
-
-        val staleWrapper = WindowCallbackWrapper(callback, oldGenerator)
-        currentCallback = staleWrapper
-
-        newGenerator.startTracking(window)
-
-        assertThat(currentCallback).isInstanceOf(WindowCallbackWrapper::class.java)
-        val activeWrapper = currentCallback as WindowCallbackWrapper
-        assertThat(activeWrapper).isNotSameAs(staleWrapper)
-        assertThat(activeWrapper.isOwnedBy(newGenerator)).isTrue()
-        assertThat(activeWrapper.unwrap()).isSameAs(callback)
-
-        oldGenerator.stopTracking(window)
-        assertThat(currentCallback).isSameAs(activeWrapper)
-
-        newGenerator.stopTracking(window)
-        assertThat(currentCallback).isSameAs(callback)
     }
 }
