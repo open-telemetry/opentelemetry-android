@@ -49,6 +49,16 @@ class DiskBufferingConfigTest {
     }
 
     @Test
+    fun `initializing the DSL preserves a batch limit set in core`() {
+        val config = OtelRumConfig().apply { maxDiskExportBatchesPerSignal = 3 }
+        val spec = DiskBufferingConfigurationSpec(config)
+
+        assertThat(spec.maxBatchesPerSignal).isEqualTo(3)
+        spec.maxBatchesPerSignal = null
+        assertThat(config.maxDiskExportBatchesPerSignal).isNull()
+    }
+
+    @Test
     fun testOverride() {
         otelConfig.diskBuffering {
             enabled(false)
