@@ -32,12 +32,12 @@ class PeriodicExporterTest {
     @Test
     fun `Export all signals when run`() {
         val delegate = mockk<SignalFromDiskExporter>()
-        every { delegate.exportAllSignalsFromDisk() } returns true
+        every { delegate.exportSignalsFromDisk(null) } returns true
         val exporter = PeriodicExporter(delegate)
 
         exporter.run()
 
-        verify(exactly = 1) { delegate.exportAllSignalsFromDisk() }
+        verify(exactly = 1) { delegate.exportSignalsFromDisk(null) }
     }
 
     @Test

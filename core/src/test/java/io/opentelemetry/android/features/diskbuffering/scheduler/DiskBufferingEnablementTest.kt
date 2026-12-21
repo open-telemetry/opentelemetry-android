@@ -31,6 +31,19 @@ class DiskBufferingEnablementTest {
     }
 
     @Test
+    fun `scheduled exports use the configured batch limit`() {
+        val delegate = mockk<SignalFromDiskExporter>()
+        every { delegate.exportSignalsFromDisk(2) } returns true
+        val task = slot<PeriodicRunnable>()
+
+        DiskBufferingEnablement(delegate, taskScheduler, maxBatchesPerSignal = 2).enable()
+        verify { taskScheduler.start(capture(task)) }
+        task.captured.run()
+
+        verify(exactly = 1) { delegate.exportSignalsFromDisk(2) }
+    }
+
+    @Test
     fun `Start scheduler once when enabled`() {
         val captor = slot<PeriodicRunnable>()
 

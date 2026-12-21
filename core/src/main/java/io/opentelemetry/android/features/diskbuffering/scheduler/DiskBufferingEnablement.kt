@@ -16,11 +16,12 @@ internal class DiskBufferingEnablement(
     private val signalFromDiskExporter: SignalFromDiskExporter,
     private val taskScheduler: PeriodicTaskScheduler,
     private val exportPeriod: Duration = DEFAULT_EXPORT_PERIOD_S.seconds,
+    private val maxBatchesPerSignal: Int? = null,
 ) : ScheduleEnablement {
     private val periodicExporter = AtomicReference<PeriodicExporter?>(null)
 
     override fun enable() {
-        val exporter = PeriodicExporter(signalFromDiskExporter, exportPeriod)
+        val exporter = PeriodicExporter(signalFromDiskExporter, exportPeriod, maxBatchesPerSignal)
         if (periodicExporter.compareAndSet(null, exporter)) {
             taskScheduler.start(exporter)
         }
