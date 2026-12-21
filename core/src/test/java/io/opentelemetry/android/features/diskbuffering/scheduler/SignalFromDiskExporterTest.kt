@@ -18,6 +18,7 @@ import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.metrics.export.MetricExporter
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.assertj.core.api.Assertions.assertThat
@@ -215,6 +216,19 @@ class SignalFromDiskExporterTest {
 
         verify(exactly = 1) { spanExporter.export(any()) }
         verify(exactly = 1) { logExporter.export(any()) }
+    }
+
+    @Test
+    fun `a timeout does not remove the batch at the limit`() {
+        val stored = mutableListOf(listOf(mockk<SpanData>()), listOf(mockk<SpanData>()))
+        every { spanStorage.iterator() } returns stored.iterator()
+        every { spanExporter.export(any()) } returns CompletableResultCode()
+        val reader = SignalFromDiskExporter(spanStorage, spanExporter, null, null, null, null, exportTimeoutInMillis = 0)
+
+        assertThat(reader.exportSignalsFromDisk(1)).isFalse()
+
+        verify(exactly = 1) { spanExporter.export(any()) }
+        assertThat(stored).hasSize(2)
     }
 
     @Test
