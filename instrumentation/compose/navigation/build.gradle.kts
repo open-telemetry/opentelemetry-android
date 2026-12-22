@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 // The Compose compiler Gradle plugin is on the buildSrc classpath, so it is applied by id (without
@@ -68,4 +69,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.espresso.core)
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.android.instrumentation.compose.navigation")
 }
