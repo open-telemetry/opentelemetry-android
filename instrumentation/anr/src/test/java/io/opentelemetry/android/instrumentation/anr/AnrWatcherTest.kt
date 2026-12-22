@@ -12,7 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.instrumentation.common.EventAttributesExtractor
 import io.opentelemetry.android.semconv.events.DeviceAnrEvent.Companion.DEVICE_ANR_EVENT_NAME
-import io.opentelemetry.android.test.common.openTelemetryKotlin
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.kotlin.ExperimentalApi
@@ -20,7 +20,6 @@ import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.ThreadAttributes.THREAD_NAME
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -28,7 +27,7 @@ import org.junit.Test
 
 class AnrWatcherTest {
     @get:Rule
-    val otelTesting: OpenTelemetryRule = OpenTelemetryRule.create()
+    val otelTesting = OpenTelemetryTestRule()
 
     private lateinit var handler: Handler
     private lateinit var mainThread: Thread
@@ -38,7 +37,7 @@ class AnrWatcherTest {
     fun setup() {
         handler = mockk()
         mainThread = Thread.currentThread()
-        logger = otelTesting.openTelemetryKotlin.loggerProvider.getLogger("test")
+        logger = otelTesting.openTelemetryKotlin.loggerProvider.getLogger("io.opentelemetry.anr")
     }
 
     @Test

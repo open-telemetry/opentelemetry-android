@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android network instrumentation"
@@ -34,4 +35,8 @@ dependencies {
     testImplementation(project(":session"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+}
+
+telemetryDocs {
+    scopeNames("io.opentelemetry.network")
 }

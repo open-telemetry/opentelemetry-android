@@ -31,6 +31,7 @@ import io.opentelemetry.android.semconv.NetworkAttributes.NETWORK_STATUS_KEY
 import io.opentelemetry.android.semconv.events.NetworkChangeEvent.Companion.NETWORK_CHANGE_EVENT_NAME
 import io.opentelemetry.android.semconv.internal.SemconvCompat
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.test.common.OpenTelemetryTestRule
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.kotlin.semconv.IncubatingApi
@@ -42,9 +43,9 @@ import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CONNECTION_SUBT
 import io.opentelemetry.kotlin.semconv.NetworkAttributes.NETWORK_CONNECTION_TYPE
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo
-import io.opentelemetry.sdk.testing.junit4.OpenTelemetryRule
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.runner.RunWith
@@ -55,7 +56,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RunWith(AndroidJUnit4::class)
 @ExtendWith(MockKExtension::class)
 class NetworkChangeInstrumentationTest {
-    private lateinit var otelTesting: OpenTelemetryRule
+    @get:Rule
+    val otelTesting = OpenTelemetryTestRule()
 
     @MockK
     lateinit var currentNetworkProvider: CurrentNetworkProvider
@@ -65,7 +67,6 @@ class NetworkChangeInstrumentationTest {
 
     @Before
     fun setUp() {
-        otelTesting = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
     }
 
