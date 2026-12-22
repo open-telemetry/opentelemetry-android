@@ -10,11 +10,10 @@ import io.opentelemetry.android.semconv.SessionAttributes.SESSION_PREVIOUS_ID_KE
 import io.opentelemetry.android.semconv.events.SessionEndEvent.Companion.SESSION_END_EVENT_NAME
 import io.opentelemetry.android.semconv.events.SessionStartEvent.Companion.SESSION_START_EVENT_NAME
 import io.opentelemetry.android.session.Session
+import io.opentelemetry.android.test.common.OpenTelemetryTestExtension
 import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.toOtelKotlinApi
-import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -24,7 +23,7 @@ class SessionIdEventSenderTest {
 
     private companion object {
         @RegisterExtension
-        val otelTesting: OpenTelemetryExtension = OpenTelemetryExtension.create()
+        val otelTesting: OpenTelemetryTestExtension = OpenTelemetryTestExtension.create()
     }
 
     @BeforeEach
@@ -33,12 +32,7 @@ class SessionIdEventSenderTest {
             otelTesting.openTelemetry
                 .toOtelKotlinApi()
                 .loggerProvider
-                .getLogger("testLogger")
-    }
-
-    @AfterEach
-    fun cleanup() {
-        otelTesting.clearLogRecords()
+                .getLogger("otel.session")
     }
 
     @Test
@@ -91,7 +85,7 @@ class SessionIdEventSenderTest {
                 SessionIdEventSender(logger).onSessionStarted(FakeSession("123", 12L), FakeSession("", -1))
             }
             val event = otelTesting.logRecords.single()
-            assertThat(event.instrumentationScopeInfo.name).isEqualTo("testLogger")
+            assertThat(event.instrumentationScopeInfo.name).isEqualTo("otel.session")
             assertThat(event.spanContext).isEqualTo(span.spanContext)
         } finally {
             span.end()

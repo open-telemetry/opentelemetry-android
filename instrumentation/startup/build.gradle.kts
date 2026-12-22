@@ -1,6 +1,7 @@
 plugins {
     id("otel.android-library-conventions")
     id("otel.publish-conventions")
+    id("otel.android.telemetry-docs")
 }
 
 description = "OpenTelemetry Android startup instrumentation"
@@ -28,4 +29,8 @@ dependencies {
     implementation(libs.opentelemetry.instrumentation.api)
     testImplementation(project(":test-common"))
     testImplementation(libs.opentelemetry.kotlin.compat)
+}
+
+telemetryDocs {
+    scopeNames("otel.initialization.events")
 }
