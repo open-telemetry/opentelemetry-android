@@ -46,15 +46,20 @@ internal class AppLifecycleEventEmitter(
     // Weak keys: an activity that never reports its stop (process teardown) is not leaked.
     private val started: MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
 
-    // An activity that was already started when the emitter started, so its start was missed. It
-    // stays counted until a stop the emitter did not see the start of, whatever starts meanwhile.
-    private var untrackedStarted = 0
+    // Whether activities were already started when the emitter started, so their starts were missed.
+    // Android doesn't say how many, so a stop can't tell whether it was the last: they count as
+    // started until [onProcessStopped].
+    private var hasMissedStarts = false
+
+    // When the last activity stopped while there were missed starts.
+    private var lastStopNanos: Long? = null
     private var isStarted = false
+    private var isStopped = false
     private var lastState: AndroidAppStateValues? = null
     private var lastTimestampNanos: Long? = null
 
     private val isVisible: Boolean
-        get() = started.isNotEmpty() || untrackedStarted > 0
+        get() = started.isNotEmpty() || hasMissedStarts
 
     /**
      * Emits the starting state: `foreground` if an activity is started now ([visible], or one this
@@ -65,7 +70,7 @@ internal class AppLifecycleEventEmitter(
         synchronized(lock) {
             if (isStarted) return
             isStarted = true
-            if (visible && started.isEmpty()) untrackedStarted = 1
+            if (visible && started.isEmpty()) hasMissedStarts = true
             // The process's first session counts as current, so the starting state may create it.
             emitLocked(if (isVisible) AndroidAppStateValues.FOREGROUND else AndroidAppStateValues.CREATED)
         }
@@ -78,18 +83,48 @@ internal class AppLifecycleEventEmitter(
         }
     }
 
+    /**
+     * A resumed activity is started. This finds one whose start was missed by an install from its
+     * own `onStart`, where `ProcessLifecycleOwner` doesn't report it yet. Otherwise it's a repeat.
+     */
+    override fun onActivityResumed(activity: Activity) = onActivityStarted(activity)
+
     override fun onActivityStopped(activity: Activity) {
         synchronized(lock) {
-            if (!started.remove(activity) && untrackedStarted > 0) untrackedStarted--
+            started.remove(activity)
             // The replacement starts right after a configuration change: the app never left. The
             // count has already dropped, and the replacement's start repeats `foreground`.
-            if (!isStarted || isVisible || activity.isChangingConfigurations) return
+            if (!isStarted || started.isNotEmpty() || activity.isChangingConfigurations) return
+            if (hasMissedStarts) {
+                lastStopNanos = clock.now()
+                return
+            }
             emitLocked(AndroidAppStateValues.BACKGROUND)
         }
     }
 
-    private fun emitLocked(state: AndroidAppStateValues) {
-        if (state == lastState) return
+    /**
+     * Ends the missed starts: the process has no started activity, or only ones started since. The
+     * `background` is dated when the last activity stopped, if the emitter saw that.
+     */
+    fun onProcessStopped() {
+        synchronized(lock) {
+            if (!hasMissedStarts) return
+            hasMissedStarts = false
+            if (!isVisible) emitLocked(AndroidAppStateValues.BACKGROUND, lastStopNanos ?: clock.now())
+        }
+    }
+
+    /** Sends nothing from now on, including for callbacks already on their way. */
+    fun stop() {
+        synchronized(lock) { isStopped = true }
+    }
+
+    private fun emitLocked(
+        state: AndroidAppStateValues,
+        observedNanos: Long = clock.now(),
+    ) {
+        if (isStopped || state == lastState) return
         lastState = state
         val sessionId =
             if (state == AndroidAppStateValues.BACKGROUND && passiveSessionProvider != null) {
@@ -98,16 +133,16 @@ internal class AppLifecycleEventEmitter(
             } else {
                 null
             }
-        val timestamp = nextTimestampLocked()
+        val timestamp = nextTimestampLocked(observedNanos)
         DeviceAppLifecycleEvent(androidAppState = state.value).emit(logger, timestamp = timestamp) {
             sessionId?.let { setStringAttribute(SESSION_ID, it) }
         }
     }
 
-    private fun nextTimestampLocked(): Long {
-        val now = clock.now()
+    private fun nextTimestampLocked(observedNanos: Long): Long {
         val previous = lastTimestampNanos
-        val timestamp = if (previous != null && now < previous + MIN_STEP_NANOS) previous + MIN_STEP_NANOS else now
+        val timestamp =
+            if (previous != null && observedNanos < previous + MIN_STEP_NANOS) previous + MIN_STEP_NANOS else observedNanos
         lastTimestampNanos = timestamp
         return timestamp
     }
@@ -116,8 +151,6 @@ internal class AppLifecycleEventEmitter(
         activity: Activity,
         savedInstanceState: Bundle?,
     ) = Unit
-
-    override fun onActivityResumed(activity: Activity) = Unit
 
     override fun onActivityPaused(activity: Activity) = Unit
 

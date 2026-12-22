@@ -9,8 +9,12 @@ import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
@@ -18,6 +22,7 @@ import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.openTelemetryKotlin
 import io.opentelemetry.android.session.PassiveSessionProvider
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Emits a `device.app.lifecycle` event for the app's starting state and for each change of
@@ -25,21 +30,33 @@ import io.opentelemetry.android.session.PassiveSessionProvider
  */
 @AutoService(AndroidInstrumentation::class)
 class AppLifecycleInstrumentation : AndroidInstrumentation {
-    @Volatile
-    private var emitter: AppLifecycleEventEmitter? = null
+    private val installation = AtomicReference<Installation?>()
 
     /**
      * Whether an activity is started now, for an install after the first activity started. Both
-     * must agree: `ProcessLifecycleOwner` still reports started for about 700 ms after the last
-     * stop, and the process importance can already be foreground before the first activity starts.
+     * must agree: `ProcessLifecycleOwner` can still report started for up to about 700 ms after
+     * the last stop, and the process importance can already be foreground before the first activity starts.
      */
     internal var isProcessVisible: () -> Boolean = {
-        val started =
-            ProcessLifecycleOwner
-                .get()
-                .lifecycle.currentState
-                .isAtLeast(Lifecycle.State.STARTED)
-        started && hasVisibleImportance()
+        processLifecycle().currentState.isAtLeast(Lifecycle.State.STARTED) && hasVisibleImportance()
+    }
+
+    internal var processLifecycle: () -> Lifecycle = { ProcessLifecycleOwner.get().lifecycle }
+
+    /** Runs its argument now on the main thread, or posts it there from another thread. */
+    internal var runOnMainThread: (() -> Unit) -> Unit = { action ->
+        if (Looper.myLooper() == Looper.getMainLooper()) action() else postToMainThread(action)
+    }
+
+    /** A failure is logged, as the one that installs instrumentations does when it calls directly. */
+    internal var postToMainThread: (() -> Unit) -> Unit = { action ->
+        Handler(Looper.getMainLooper()).post {
+            try {
+                action()
+            } catch (e: Exception) {
+                Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to follow the app lifecycle", e)
+            }
+        }
     }
 
     /**
@@ -60,29 +77,57 @@ class AppLifecycleInstrumentation : AndroidInstrumentation {
         context: Context,
         openTelemetryRum: OpenTelemetryRum,
     ) {
-        if (emitter != null) return
+        if (installation.get() != null) return
         val logger =
             openTelemetryRum.openTelemetryKotlin
                 .loggerProvider
                 .getLogger("io.opentelemetry.$name")
-        val newEmitter =
+        val emitter =
             AppLifecycleEventEmitter(
                 logger,
                 openTelemetryRum.androidClock,
                 if (includeSessionId) openTelemetryRum.sessionProvider as? PassiveSessionProvider else null,
             )
-        (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(newEmitter)
-        newEmitter.start(isProcessVisible())
-        emitter = newEmitter
+        val new = Installation(emitter)
+        if (!installation.compareAndSet(null, new)) return
+        // Activity callbacks arrive on the main thread. In one step there, no activity can start or
+        // stop between registering, reading the visibility and starting, which would be miscounted.
+        runOnMainThread {
+            // Uninstalled before this ran.
+            if (installation.get() !== new) return@runOnMainThread
+            (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(emitter)
+            val visible = isProcessVisible()
+            emitter.start(visible)
+            if (visible) processLifecycle().addObserver(new)
+        }
     }
 
     override fun uninstall(
         context: Context,
         openTelemetryRum: OpenTelemetryRum,
     ) {
-        val current = emitter ?: return
-        emitter = null
-        (context.applicationContext as? Application)?.unregisterActivityLifecycleCallbacks(current)
+        val current = installation.getAndSet(null) ?: return
+        current.emitter.stop()
+        // On the main thread too, so it can't overtake an install that is running.
+        runOnMainThread {
+            (context.applicationContext as? Application)?.unregisterActivityLifecycleCallbacks(current.emitter)
+            processLifecycle().removeObserver(current)
+        }
+    }
+
+    /**
+     * After an install while visible, tells the emitter when `ProcessLifecycleOwner` first stops. No
+     * activity is started then, so from there on the emitter has seen the start of every started one.
+     */
+    private inner class Installation(
+        val emitter: AppLifecycleEventEmitter,
+    ) : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            owner.lifecycle.removeObserver(this)
+            // On a configuration change this can run between the old activity's stop and the
+            // replacement's start, which are one step on the main thread. Posted, it runs after both.
+            postToMainThread(emitter::onProcessStopped)
+        }
     }
 
     private companion object {

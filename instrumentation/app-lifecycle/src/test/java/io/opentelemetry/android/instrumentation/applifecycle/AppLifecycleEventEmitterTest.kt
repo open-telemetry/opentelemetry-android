@@ -131,11 +131,48 @@ class AppLifecycleEventEmitterTest {
     }
 
     @Test
-    fun `a late start counts the activity it missed`() {
+    fun `the last activity stopping after a late start is a background once the process stops`() {
         val emitter = emitter()
         emitter.start(visible = true)
+        clock.now = 5_000_000
         emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground")
 
+        clock.now = 705_000_000
+        emitter.onProcessStopped()
+        assertThat(states()).containsExactly("foreground", "background")
+        // Dated when the activity stopped, not when the process was reported stopped.
+        assertThat(otelTesting.logRecords.last().timestampEpochNanos).isEqualTo(5_000_000)
+    }
+
+    @Test
+    fun `one of two missed activities stopping is not a background`() {
+        val emitter = emitter()
+        val other = mockk<Activity>(relaxed = true)
+        emitter.start(visible = true)
+        // A translucent activity over another one: both were started before install.
+        emitter.onActivityStopped(other)
+        assertThat(states()).containsExactly("foreground")
+
+        clock.now = 5_000_000
+        emitter.onActivityStopped(activity)
+        emitter.onProcessStopped()
+        assertThat(states()).containsExactly("foreground", "background")
+        assertThat(otelTesting.logRecords.last().timestampEpochNanos).isEqualTo(5_000_000)
+    }
+
+    @Test
+    fun `rotating a missed activity is not a change`() {
+        val emitter = emitter()
+        val rotating = mockk<Activity>(relaxed = true)
+        every { rotating.isChangingConfigurations } returns true
+        emitter.start(visible = true)
+        emitter.onActivityStopped(rotating)
+        emitter.onActivityStarted(activity)
+        emitter.onProcessStopped()
+        assertThat(states()).containsExactly("foreground")
+
+        emitter.onActivityStopped(activity)
         assertThat(states()).containsExactly("foreground", "background")
     }
 
@@ -148,8 +185,9 @@ class AppLifecycleEventEmitterTest {
         emitter.onActivityStarted(other)
         emitter.onActivityStopped(other)
 
-        assertThat(states()).containsExactly("foreground")
         emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground")
+        emitter.onProcessStopped()
         assertThat(states()).containsExactly("foreground", "background")
     }
 
@@ -161,8 +199,9 @@ class AppLifecycleEventEmitterTest {
         emitter.onActivityStarted(other)
         emitter.onActivityStopped(activity)
 
-        assertThat(states()).containsExactly("foreground")
         emitter.onActivityStopped(other)
+        assertThat(states()).containsExactly("foreground")
+        emitter.onProcessStopped()
         assertThat(states()).containsExactly("foreground", "background")
     }
 
@@ -190,6 +229,43 @@ class AppLifecycleEventEmitterTest {
     }
 
     @Test
+    fun `a missed activity that already stopped is a background once the process stops`() {
+        val emitter = emitter()
+        emitter.start(visible = true)
+        emitter.onProcessStopped()
+        emitter.onProcessStopped()
+
+        assertThat(states()).containsExactly("foreground", "background")
+    }
+
+    @Test
+    fun `a missed activity that already stopped no longer counts after a quick return`() {
+        val emitter = emitter()
+        emitter.start(visible = true)
+        // The user comes back, then leaves, before the process is reported stopped.
+        emitter.onActivityStarted(activity)
+        emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground")
+
+        emitter.onProcessStopped()
+        emitter.onActivityStarted(activity)
+        emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground", "background", "foreground", "background")
+    }
+
+    @Test
+    fun `the process stopping keeps an activity the emitter saw start`() {
+        val emitter = emitter()
+        emitter.start(visible = true)
+        emitter.onActivityStarted(activity)
+        emitter.onProcessStopped()
+        assertThat(states()).containsExactly("foreground")
+
+        emitter.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground", "background")
+    }
+
+    @Test
     fun `callbacks before start send nothing`() {
         val emitter = emitter()
         emitter.onActivityStarted(activity)
@@ -201,11 +277,54 @@ class AppLifecycleEventEmitterTest {
     }
 
     @Test
+    fun `nothing is sent after stop`() {
+        val emitter = emitter()
+        emitter.start(visible = true)
+        emitter.stop()
+        emitter.onActivityStopped(activity)
+        emitter.onProcessStopped()
+        emitter.onActivityStarted(activity)
+
+        assertThat(states()).containsExactly("foreground")
+    }
+
+    @Test
+    fun `a start after stop sends nothing`() {
+        val emitter = emitter()
+        emitter.stop()
+        emitter.start(visible = false)
+
+        assertThat(states()).isEmpty()
+    }
+
+    @Test
+    fun `an activity whose start was missed is a foreground when it resumes`() {
+        val emitter = emitter()
+        emitter.start(visible = false)
+        emitter.onActivityResumed(activity)
+        emitter.onActivityStopped(activity)
+
+        assertThat(states()).containsExactly("created", "foreground", "background")
+    }
+
+    @Test
+    fun `resuming a started activity is not a change`() {
+        val emitter = emitter()
+        emitter.start(visible = false)
+        emitter.onActivityStarted(activity)
+        emitter.onActivityResumed(activity)
+        emitter.onActivityPaused(activity)
+        emitter.onActivityResumed(activity)
+        emitter.onActivityStopped(activity)
+
+        assertThat(states()).containsExactly("created", "foreground", "background")
+    }
+
+    @Test
     fun `other activity callbacks send nothing`() {
         val emitter = emitter()
         emitter.start(visible = false)
         emitter.onActivityCreated(activity, null)
-        emitter.onActivityResumed(activity)
         emitter.onActivityPaused(activity)
         emitter.onActivitySaveInstanceState(activity, mockk(relaxed = true))
         emitter.onActivityDestroyed(activity)
@@ -216,13 +335,14 @@ class AppLifecycleEventEmitterTest {
     @Test
     fun `repeated callbacks send nothing`() {
         val emitter = emitter()
-        emitter.start(visible = true)
         emitter.start(visible = false)
+        emitter.start(visible = true)
+        emitter.onActivityStarted(activity)
         emitter.onActivityStarted(activity)
         emitter.onActivityStopped(activity)
         emitter.onActivityStopped(activity)
 
-        assertThat(states()).containsExactly("foreground", "background")
+        assertThat(states()).containsExactly("created", "foreground", "background")
     }
 
     @Test
@@ -256,7 +376,8 @@ class AppLifecycleEventEmitterTest {
         val sessions = mockk<PassiveSessionProvider>()
         every { sessions.peekSessionId() } returns "live"
         val emitter = emitter(sessions)
-        emitter.start(visible = true)
+        emitter.start(visible = false)
+        emitter.onActivityStarted(activity)
         emitter.onActivityStopped(activity)
 
         val background = otelTesting.logRecords.last()
@@ -269,11 +390,12 @@ class AppLifecycleEventEmitterTest {
         val sessions = mockk<PassiveSessionProvider>()
         every { sessions.peekSessionId() } returns null
         val emitter = emitter(sessions)
-        emitter.start(visible = true)
+        emitter.start(visible = false)
+        emitter.onActivityStarted(activity)
         emitter.onActivityStopped(activity)
         emitter.onActivityStarted(activity)
 
-        assertThat(states()).containsExactly("foreground", "foreground")
+        assertThat(states()).containsExactly("created", "foreground", "foreground")
     }
 
     @Test

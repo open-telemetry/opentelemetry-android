@@ -29,8 +29,21 @@ away and back therefore sends `background`, then `foreground`. Configuration cha
 rotation don't send events. A visible but unfocused app, for example behind a permission dialog,
 stays `foreground`.
 
-Each event's timestamp is the time of the activity callback, and is at least 1 ms after the
+Each event's timestamp is the time the change was observed, and is at least 1 ms after the
 previous event, so events in the same millisecond keep their order.
+
+### Installing later or on another thread
+
+Initialize the agent on the main thread, as its default session setup requires. If this
+instrumentation is installed on another thread, for example with a custom session provider, the
+install is completed on the main thread, so no activity change is missed meanwhile. The first
+activity has often started by then, so the first event is `foreground` even when the install began in
+`Application.onCreate`.
+
+If an activity is already started, the instrumentation can't know how many are. It then sends the
+first `background` once `ProcessLifecycleOwner` reports the process stopped, up to about 700 ms
+later, dated when the last activity stopped. A quick trip away and back before that first
+`background` sends nothing. Later changes are sent as they happen.
 
 Only the starting state and `foreground` may start a new session. With the agent's session manager,
 `background` carries the current session's `session.id` and is dropped if that session has expired.

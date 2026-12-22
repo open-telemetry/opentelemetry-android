@@ -11,14 +11,20 @@ import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
 import android.app.Application.ActivityLifecycleCallbacks
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.unmockkConstructor
 import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
@@ -29,14 +35,21 @@ import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class AppLifecycleInstrumentationTest {
     private val app = mockk<Application>(relaxed = true)
     private val rum = mockk<OpenTelemetryRum>()
+    private val processOwner = FakeProcessOwner()
+
+    @Volatile private var now = 42L
 
     private companion object {
         @RegisterExtension
@@ -50,7 +63,7 @@ class AppLifecycleInstrumentationTest {
         every { rum.sessionProvider } returns SessionProvider.getNoop()
         every { rum.androidClock } returns
             object : AndroidClock {
-                override fun now(): Long = 42L
+                override fun now(): Long = now
 
                 override fun nanoTime(): Long = 42L
             }
@@ -63,7 +76,7 @@ class AppLifecycleInstrumentationTest {
 
     @Test
     fun `install emits the starting state and follows activity starts`() {
-        val instrumentation = AppLifecycleInstrumentation().apply { isProcessVisible = { false } }
+        val instrumentation = instrumentation(visible = false)
         val callbacks = slot<ActivityLifecycleCallbacks>()
 
         instrumentation.install(app, rum)
@@ -78,7 +91,7 @@ class AppLifecycleInstrumentationTest {
 
     @Test
     fun `install derives foreground when an activity is already started`() {
-        AppLifecycleInstrumentation().apply { isProcessVisible = { true } }.install(app, rum)
+        instrumentation(visible = true).install(app, rum)
 
         assertThat(
             otelTesting.logRecords
@@ -90,7 +103,7 @@ class AppLifecycleInstrumentationTest {
 
     @Test
     fun `second install does nothing and uninstall unregisters once`() {
-        val instrumentation = AppLifecycleInstrumentation().apply { isProcessVisible = { false } }
+        val instrumentation = instrumentation(visible = false)
 
         instrumentation.install(app, rum)
         instrumentation.install(app, rum)
@@ -109,7 +122,7 @@ class AppLifecycleInstrumentationTest {
         every { rum.sessionProvider } returns sessionProvider
         val activity = mockk<Activity>(relaxed = true)
         val callbacks = slot<ActivityLifecycleCallbacks>()
-        AppLifecycleInstrumentation().apply { isProcessVisible = { false } }.install(app, rum)
+        instrumentation(visible = false).install(app, rum)
         verify { app.registerActivityLifecycleCallbacks(capture(callbacks)) }
 
         callbacks.captured.onActivityStarted(activity)
@@ -126,7 +139,7 @@ class AppLifecycleInstrumentationTest {
         every { rum.sessionProvider } returns sessionProvider
         val activity = mockk<Activity>(relaxed = true)
         val callbacks = slot<ActivityLifecycleCallbacks>()
-        AppLifecycleInstrumentation().apply { isProcessVisible = { false } }.install(app, rum)
+        instrumentation(visible = false).install(app, rum)
         verify { app.registerActivityLifecycleCallbacks(capture(callbacks)) }
 
         callbacks.captured.onActivityStarted(activity)
@@ -145,9 +158,8 @@ class AppLifecycleInstrumentationTest {
         every { rum.sessionProvider } returns sessionProvider
         val activity = mockk<Activity>(relaxed = true)
         val callbacks = slot<ActivityLifecycleCallbacks>()
-        AppLifecycleInstrumentation()
+        instrumentation(visible = false)
             .apply {
-                isProcessVisible = { false }
                 includeSessionId = false
             }.install(app, rum)
         verify { app.registerActivityLifecycleCallbacks(capture(callbacks)) }
@@ -169,7 +181,7 @@ class AppLifecycleInstrumentationTest {
     fun `install and uninstall work without an Application context`() {
         val context = mockk<Context>()
         every { context.applicationContext } returns mockk<Context>()
-        val instrumentation = AppLifecycleInstrumentation().apply { isProcessVisible = { false } }
+        val instrumentation = instrumentation(visible = false)
 
         instrumentation.install(context, rum)
         instrumentation.uninstall(context, rum)
@@ -180,6 +192,174 @@ class AppLifecycleInstrumentationTest {
                 .attributes
                 .get(stringKey("android.app.state")),
         ).isEqualTo("created")
+    }
+
+    @Test
+    fun `an activity that stops during an install off the main thread is a background`() {
+        val mainThread = Executors.newSingleThreadExecutor()
+        try {
+            val activity = mockk<Activity>(relaxed = true)
+            val callbacks = slot<ActivityLifecycleCallbacks>()
+            every { app.registerActivityLifecycleCallbacks(capture(callbacks)) } returns Unit
+            val instrumentation =
+                instrumentation(visible = true).apply {
+                    runOnMainThread = { mainThread.execute(it) }
+                    postToMainThread = { mainThread.execute(it) }
+                    isProcessVisible = {
+                        // The visible activity stops just after the visibility is read. The stop must
+                        // wait for the install to finish, or its time is lost.
+                        now = 5_000_000
+                        val stop = mainThread.submit { callbacks.captured.onActivityStopped(activity) }
+                        try {
+                            stop.get(100, TimeUnit.MILLISECONDS)
+                        } catch (_: TimeoutException) {
+                        }
+                        true
+                    }
+                }
+
+            instrumentation.install(app, rum)
+            // The first waits for the install, the second for the stop it queued.
+            repeat(2) { mainThread.submit {}.get(5, TimeUnit.SECONDS) }
+
+            now = 705_000_000
+            mainThread.submit { processOwner.lifecycle.currentState = Lifecycle.State.CREATED }.get(5, TimeUnit.SECONDS)
+            mainThread.submit {}.get(5, TimeUnit.SECONDS)
+
+            assertThat(states()).containsExactly("foreground", "background")
+            assertThat(otelTesting.logRecords.last().timestampEpochNanos).isLessThan(10_000_000)
+        } finally {
+            mainThread.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `an activity that stopped just before install is a background once the process stops`() {
+        val callbacks = slot<ActivityLifecycleCallbacks>()
+        every { app.registerActivityLifecycleCallbacks(capture(callbacks)) } returns Unit
+        instrumentation(visible = true).install(app, rum)
+        assertThat(states()).containsExactly("foreground")
+
+        processOwner.lifecycle.currentState = Lifecycle.State.CREATED
+        assertThat(states()).containsExactly("foreground", "background")
+        assertThat(processOwner.lifecycle.observerCount).isZero()
+
+        val activity = mockk<Activity>(relaxed = true)
+        callbacks.captured.onActivityStarted(activity)
+        callbacks.captured.onActivityStopped(activity)
+        assertThat(states()).containsExactly("foreground", "background", "foreground", "background")
+    }
+
+    @Test
+    fun `uninstall stops following the process`() {
+        val instrumentation = instrumentation(visible = true)
+        instrumentation.install(app, rum)
+        assertThat(processOwner.lifecycle.observerCount).isEqualTo(1)
+
+        instrumentation.uninstall(app, rum)
+
+        assertThat(processOwner.lifecycle.observerCount).isZero()
+        processOwner.lifecycle.currentState = Lifecycle.State.CREATED
+        assertThat(states()).containsExactly("foreground")
+    }
+
+    @Test
+    fun `the process stopping while a missed activity rotates is not a change`() {
+        val posted = mutableListOf<() -> Unit>()
+        val callbacks = slot<ActivityLifecycleCallbacks>()
+        every { app.registerActivityLifecycleCallbacks(capture(callbacks)) } returns Unit
+        val rotating = mockk<Activity>(relaxed = true)
+        every { rotating.isChangingConfigurations } returns true
+        instrumentation(visible = true).apply { postToMainThread = { posted.add(it) } }.install(app, rum)
+
+        // After a long pause, the owner reports its stop as soon as the old activity stops.
+        processOwner.lifecycle.currentState = Lifecycle.State.CREATED
+        callbacks.captured.onActivityStopped(rotating)
+        callbacks.captured.onActivityStarted(mockk<Activity>(relaxed = true))
+        posted.forEach { it() }
+
+        assertThat(posted).hasSize(1)
+        assertThat(states()).containsExactly("foreground")
+    }
+
+    @Test
+    fun `an uninstall that runs after a reinstall keeps the new install`() {
+        val posted = mutableListOf<() -> Unit>()
+        val instrumentation = instrumentation(visible = true)
+        instrumentation.install(app, rum)
+        instrumentation.runOnMainThread = { posted.add(it) }
+        instrumentation.uninstall(app, rum)
+        instrumentation.runOnMainThread = { it() }
+        instrumentation.install(app, rum)
+        posted.forEach { it() }
+
+        assertThat(processOwner.lifecycle.observerCount).isEqualTo(1)
+        processOwner.lifecycle.currentState = Lifecycle.State.CREATED
+        assertThat(states()).containsExactly("foreground", "foreground", "background")
+    }
+
+    @Test
+    fun `an uninstall from another thread sends nothing before its cleanup runs`() {
+        val callbacks = slot<ActivityLifecycleCallbacks>()
+        every { app.registerActivityLifecycleCallbacks(capture(callbacks)) } returns Unit
+        val instrumentation = instrumentation(visible = false)
+        instrumentation.install(app, rum)
+        instrumentation.runOnMainThread = {}
+        instrumentation.uninstall(app, rum)
+
+        callbacks.captured.onActivityStarted(mockk<Activity>(relaxed = true))
+
+        assertThat(states()).containsExactly("created")
+    }
+
+    @Test
+    fun `an uninstall before a posted install runs leaves nothing behind`() {
+        val posted = mutableListOf<() -> Unit>()
+        val instrumentation =
+            instrumentation(visible = false).apply {
+                runOnMainThread = { posted.add(it) }
+            }
+
+        instrumentation.install(app, rum)
+        instrumentation.uninstall(app, rum)
+        posted.forEach { it() }
+
+        assertThat(otelTesting.logRecords).isEmpty()
+        verify(exactly = 0) { app.registerActivityLifecycleCallbacks(any()) }
+    }
+
+    @Test
+    fun `the main thread runs an install at once and other threads post it`() {
+        val mainLooper = mockk<Looper>()
+        mockkStatic(Looper::class, Log::class)
+        mockkConstructor(Handler::class)
+        try {
+            every { Looper.getMainLooper() } returns mainLooper
+            every { Log.w(any<String>(), any<String>(), any<Throwable>()) } returns 0
+            val posted = slot<Runnable>()
+            every { anyConstructed<Handler>().post(capture(posted)) } returns true
+            val runOnMainThread = AppLifecycleInstrumentation().runOnMainThread
+            var runs = 0
+
+            every { Looper.myLooper() } returns mainLooper
+            runOnMainThread { runs++ }
+            assertThat(runs).isEqualTo(1)
+            verify(exactly = 0) { anyConstructed<Handler>().post(any()) }
+
+            every { Looper.myLooper() } returns null
+            runOnMainThread { runs++ }
+            assertThat(runs).isEqualTo(1)
+            posted.captured.run()
+            assertThat(runs).isEqualTo(2)
+
+            // Nothing catches a posted failure, so it would crash the app.
+            runOnMainThread { error("failed") }
+            assertThatCode { posted.captured.run() }.doesNotThrowAnyException()
+            verify(exactly = 1) { Log.w(any<String>(), any<String>(), any<IllegalStateException>()) }
+        } finally {
+            unmockkConstructor(Handler::class)
+            unmockkStatic(Looper::class, Log::class)
+        }
     }
 
     @Test
@@ -223,5 +403,20 @@ class AppLifecycleInstrumentationTest {
             unmockkStatic(ActivityManager::class)
             unmockkObject(ProcessLifecycleOwner.Companion)
         }
+    }
+
+    /** Everything runs at once, as when the caller is the main thread. */
+    private fun instrumentation(visible: Boolean) =
+        AppLifecycleInstrumentation().apply {
+            isProcessVisible = { visible }
+            processLifecycle = { processOwner.lifecycle }
+            runOnMainThread = { it() }
+            postToMainThread = { it() }
+        }
+
+    private fun states(): List<String?> = otelTesting.logRecords.map { it.attributes.get(stringKey("android.app.state")) }
+
+    private class FakeProcessOwner : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
 }
