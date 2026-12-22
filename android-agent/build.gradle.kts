@@ -34,6 +34,7 @@ dependencies {
     // Default instrumentations:
     implementation(project(":instrumentation:activity"))
     implementation(project(":instrumentation:anr"))
+    implementation(project(":instrumentation:app-lifecycle"))
     implementation(project(":instrumentation:crash"))
     implementation(project(":instrumentation:fragment"))
     implementation(project(":instrumentation:network"))

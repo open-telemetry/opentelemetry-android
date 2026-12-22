@@ -7,6 +7,9 @@
 - Add `grpcExport {}` to configure OTLP export over gRPC for traces, logs, and metrics, with
   per-signal endpoints, dynamic headers, compression, and TLS. HTTP remains the default.
   ([#1507](https://github.com/open-telemetry/opentelemetry-android/issues/1507))
+- Add the `app-lifecycle` instrumentation, which emits a `device.app.lifecycle` event with
+  `android.app.state` (`created`, `foreground`, `background`) for the app's starting state and each
+  change of process visibility. It is included in the android agent.
 
 ### 🛠️ Bug fixes
 
