@@ -59,10 +59,13 @@ internal class Pre29ActivityCallbacks(
 
     override fun onActivityDestroyed(activity: Activity) {
         guarded("onActivityDestroyed") {
-            tracers
-                .startSpanIfNoneInProgress(activity, "Destroyed")
-                .addEvent("activityDestroyed")
-                .endActiveSpan()
+            try {
+                tracers
+                    .startSpanIfNoneInProgress(activity, "Destroyed")
+                    .addEvent("activityDestroyed")
+            } finally {
+                tracers.endActivityTracing(activity)
+            }
         }
     }
 

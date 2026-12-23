@@ -59,7 +59,7 @@ class ActivityTracerTest {
                 activeSpan = activeSpan,
                 tracer = tracer,
                 appStartupTimer = appStartupTimer,
-                initialAppActivity = "FirstActivity",
+                startupState = ActivityTracer.StartupState("FirstActivity"),
             )
         trackableTracer.initiateRestartSpanIfNecessary(false)
         trackableTracer.endActiveSpan()
@@ -76,7 +76,7 @@ class ActivityTracerTest {
                 activeSpan = activeSpan,
                 tracer = tracer,
                 appStartupTimer = appStartupTimer,
-                initialAppActivity = "Activity",
+                startupState = ActivityTracer.StartupState("Activity"),
             )
         trackableTracer.initiateRestartSpanIfNecessary(false)
         trackableTracer.endActiveSpan()
@@ -93,7 +93,7 @@ class ActivityTracerTest {
                 activeSpan = activeSpan,
                 tracer = tracer,
                 appStartupTimer = appStartupTimer,
-                initialAppActivity = "Activity",
+                startupState = ActivityTracer.StartupState("Activity"),
             )
         trackableTracer.initiateRestartSpanIfNecessary(true)
         trackableTracer.endActiveSpan()
@@ -110,7 +110,7 @@ class ActivityTracerTest {
                 activeSpan = activeSpan,
                 tracer = tracer,
                 appStartupTimer = appStartupTimer,
-                initialAppActivity = "FirstActivity",
+                startupState = ActivityTracer.StartupState("FirstActivity"),
             )
 
         trackableTracer.startActivityCreation()
@@ -128,7 +128,7 @@ class ActivityTracerTest {
                 activeSpan = activeSpan,
                 tracer = tracer,
                 appStartupTimer = appStartupTimer,
-                initialAppActivity = "Activity",
+                startupState = ActivityTracer.StartupState("Activity"),
             )
         trackableTracer.startActivityCreation()
         trackableTracer.endActiveSpan()

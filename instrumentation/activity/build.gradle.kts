@@ -10,6 +10,7 @@ android {
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }
 
@@ -26,4 +27,10 @@ dependencies {
     implementation(libs.opentelemetry.semconv.kotlin)
     implementation(libs.opentelemetry.instrumentation.api)
     testImplementation(libs.robolectric)
+    androidTestImplementation(platform(libs.opentelemetry.platform.alpha))
+    androidTestImplementation(libs.opentelemetry.sdk.testing)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.assertj.core)
 }

@@ -23,6 +23,7 @@ class ActivityCallbacksExceptionTest {
         every { tracers.initiateRestartSpanIfNecessary(any()) } throws IllegalStateException("boom")
         every { tracers.startSpanIfNoneInProgress(any(), any()) } throws IllegalStateException("boom")
         every { tracers.addEvent(any(), any()) } throws IllegalStateException("boom")
+        every { tracers.endActivityTracing(any()) } returns Unit
         return tracers
     }
 
@@ -38,6 +39,7 @@ class ActivityCallbacksExceptionTest {
         harness.runActivityRestartedLifecycle(activity)
 
         verify { tracers.startActivityCreation(activity) }
+        verify { tracers.endActivityTracing(activity) }
     }
 
     @Test
@@ -52,5 +54,6 @@ class ActivityCallbacksExceptionTest {
         harness.runActivityRestartedLifecycle(activity)
 
         verify { tracers.startActivityCreation(activity) }
+        verify { tracers.endActivityTracing(activity) }
     }
 }

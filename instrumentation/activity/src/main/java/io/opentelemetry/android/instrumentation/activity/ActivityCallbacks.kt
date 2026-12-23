@@ -130,7 +130,11 @@ internal class ActivityCallbacks(
 
     override fun onActivityPostDestroyed(activity: Activity) {
         guarded("onActivityPostDestroyed") {
-            tracers.addEvent(activity, "activityPostDestroyed").endActiveSpan()
+            try {
+                tracers.addEvent(activity, "activityPostDestroyed")
+            } finally {
+                tracers.endActivityTracing(activity)
+            }
         }
     }
 
