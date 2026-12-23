@@ -24,7 +24,7 @@ internal class ActivityTracer(
     private val tracer: Tracer,
     private val appStartupTimer: AppStartupTimer,
     screenName: String? = null,
-    private var initialAppActivity: String? = null,
+    private val startupState: StartupState = StartupState(),
 ) {
     private val screenName: String = screenName ?: "unknown_screen"
     private val activityName = activity.javaClass.simpleName
@@ -47,11 +47,11 @@ internal class ActivityTracer(
         // re-created,
         // we name this span specially to show that it's the application starting up. Otherwise, use
         // the activity class name as the base of the span name.
-        val isColdStart = initialAppActivity == null
+        val isColdStart = startupState.initialAppActivity == null
         if (isColdStart) {
             return createSpanWithParent("Created", appStartupTimer.startupSpan)
         }
-        if (activityName == initialAppActivity) {
+        if (activityName == startupState.initialAppActivity) {
             return createAppStartSpan(StartTypeValues.WARM.value)
         }
         return createSpan("Created")
@@ -69,7 +69,7 @@ internal class ActivityTracer(
         // restarting the first activity is a "hot" AppStart
         // Note: in a multi-activity application, navigating back to the first activity can trigger
         // this, so it would not be ideal to call it an AppStart.
-        if (!multiActivityApp && activityName == initialAppActivity) {
+        if (!multiActivityApp && activityName == startupState.initialAppActivity) {
             return createAppStartSpan(StartTypeValues.HOT.value)
         }
         return createSpan("Restarted")
@@ -100,8 +100,8 @@ internal class ActivityTracer(
     }
 
     fun endSpanForActivityResumed() {
-        if (initialAppActivity == null) {
-            initialAppActivity = activityName
+        if (startupState.initialAppActivity == null) {
+            startupState.initialAppActivity = activityName
         }
         endActiveSpan()
     }
@@ -122,6 +122,10 @@ internal class ActivityTracer(
         activeSpan.addEvent(eventName)
         return this
     }
+
+    internal class StartupState(
+        var initialAppActivity: String? = null,
+    )
 
     internal companion object {
         const val APP_START_SPAN_NAME: String = "AppStart"
