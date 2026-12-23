@@ -40,7 +40,7 @@ import java.util.zip.GZIPInputStream
 
 @OptIn(Incubating::class)
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [23, 36])
+@Config(sdk = [24, 36])
 class StartNewSessionIntegrationTest {
     private var previousExceptionHandler: Thread.UncaughtExceptionHandler? = null
 

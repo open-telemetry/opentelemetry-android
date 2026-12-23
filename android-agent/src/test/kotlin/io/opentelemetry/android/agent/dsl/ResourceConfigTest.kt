@@ -174,15 +174,15 @@ class ResourceConfigTest {
     }
 
     private fun assertCommonResources(attrs: Map<AttributeKey<*>, Any>) {
-        assertEquals("23", attrs[stringKey(ANDROID_OS_API_LEVEL)])
+        assertEquals("24", attrs[stringKey(ANDROID_OS_API_LEVEL)])
         assertEquals("unknown", attrs[stringKey(DEVICE_MANUFACTURER)])
         assertEquals("robolectric", attrs[stringKey(DEVICE_MODEL_IDENTIFIER)])
         assertEquals("robolectric", attrs[stringKey(DEVICE_MODEL_NAME)])
         assertEquals("Android", attrs[stringKey(OS_NAME)])
         assertEquals("linux", attrs[stringKey(OS_TYPE)])
-        assertEquals("6.0.1", attrs[stringKey(OS_VERSION)])
-        assertEquals("MMB29M", attrs[stringKey(OS_BUILD_ID)])
-        assertEquals("Android Version 6.0.1 (Build MMB29M API level 23)", attrs[stringKey(OS_DESCRIPTION)])
+        assertEquals("7.0", attrs[stringKey(OS_VERSION)])
+        assertEquals("NRD90M", attrs[stringKey(OS_BUILD_ID)])
+        assertEquals("Android Version 7.0 (Build NRD90M API level 24)", attrs[stringKey(OS_DESCRIPTION)])
         assertEquals("java", attrs[stringKey(TELEMETRY_SDK_LANGUAGE)])
         assertEquals("opentelemetry", attrs[stringKey(TELEMETRY_SDK_NAME)])
         assertNotNull(attrs[stringKey(TELEMETRY_SDK_VERSION)])
