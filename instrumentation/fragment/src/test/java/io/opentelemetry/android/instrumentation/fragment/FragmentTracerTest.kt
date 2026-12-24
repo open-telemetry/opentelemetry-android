@@ -5,7 +5,6 @@
 
 package io.opentelemetry.android.instrumentation.fragment
 
-import androidx.fragment.app.Fragment
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.android.instrumentation.common.ActiveSpan
@@ -27,24 +26,20 @@ internal class FragmentTracerTest {
     }
 
     private lateinit var tracer: Tracer
-    private lateinit var activeSpan: ActiveSpan
 
     @BeforeEach
     fun setup() {
         tracer = otelTesting.openTelemetry.getTracer("testTracer")
-        val visibleScreenTracker = mockk<VisibleScreenTracker>(relaxed = true)
-        every { visibleScreenTracker.previouslyVisibleScreen } returns null
-        activeSpan = ActiveSpan(visibleScreenTracker::previouslyVisibleScreen)
     }
 
     @Test
     fun create() {
         val trackableTracer =
             FragmentTracer(
-                fragment = mockk<Fragment>(),
+                fragmentName = "Fragment",
                 tracer = tracer,
                 screenName = "",
-                activeSpan = activeSpan,
+                activeSpan = ActiveSpan { null },
             )
         trackableTracer.startFragmentCreation()
         trackableTracer.endActiveSpan()
@@ -56,10 +51,10 @@ internal class FragmentTracerTest {
     fun addPreviousScreen_noPrevious() {
         val trackableTracer =
             FragmentTracer(
-                fragment = mockk<Fragment>(),
+                fragmentName = "Fragment",
                 tracer = tracer,
                 screenName = "",
-                activeSpan = activeSpan,
+                activeSpan = ActiveSpan { null },
             )
 
         trackableTracer.startSpanIfNoneInProgress("starting")
@@ -77,10 +72,10 @@ internal class FragmentTracerTest {
 
         val trackableTracer =
             FragmentTracer(
-                fragment = mockk<Fragment>(),
+                fragmentName = "Fragment",
                 tracer = tracer,
                 screenName = "",
-                activeSpan = activeSpan,
+                activeSpan = ActiveSpan(visibleScreenTracker::previouslyVisibleScreen),
             )
 
         trackableTracer.startSpanIfNoneInProgress("starting")
@@ -95,14 +90,13 @@ internal class FragmentTracerTest {
     fun addPreviousScreen() {
         val visibleScreenTracker = mockk<VisibleScreenTracker>()
         every { visibleScreenTracker.previouslyVisibleScreen } returns "previousScreen"
-        activeSpan = ActiveSpan(visibleScreenTracker::previouslyVisibleScreen)
 
         val fragmentTracer =
             FragmentTracer(
-                fragment = mockk<Fragment>(),
+                fragmentName = "Fragment",
                 tracer = tracer,
                 screenName = "",
-                activeSpan = activeSpan,
+                activeSpan = ActiveSpan(visibleScreenTracker::previouslyVisibleScreen),
             )
 
         fragmentTracer.startSpanIfNoneInProgress("starting")
