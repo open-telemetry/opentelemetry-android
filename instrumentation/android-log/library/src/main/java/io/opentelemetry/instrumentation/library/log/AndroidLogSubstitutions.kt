@@ -32,20 +32,10 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForVerbose2(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.TRACE)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.TRACE, tag, message, throwable)
 
         return Log.v(tag, message, throwable)
     }
@@ -67,20 +57,10 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForDebug2(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.DEBUG)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.DEBUG, tag, message, throwable)
 
         return Log.d(tag, message, throwable)
     }
@@ -102,20 +82,10 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForInfo2(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.INFO)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.INFO, tag, message, throwable)
 
         return Log.i(tag, message, throwable)
     }
@@ -137,18 +107,9 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForWarn2(
         tag: String?,
-        throwable: Throwable,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.WARN)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).emit()
+        emitLog(Severity.WARN, tag, null, throwable)
 
         return Log.w(tag, throwable)
     }
@@ -156,20 +117,10 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForWarn3(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.WARN)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.WARN, tag, message, throwable)
 
         return Log.w(tag, message, throwable)
     }
@@ -191,20 +142,10 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForError2(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.ERROR)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.ERROR, tag, message, throwable)
 
         return Log.e(tag, message, throwable)
     }
@@ -212,13 +153,9 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForWtf(
         tag: String?,
-        message: String,
+        message: String?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.UNDEFINED_SEVERITY_NUMBER)
-            .setAllAttributes(Attributes.builder().put(ANDROID_LOG_TAG_KEY, tag).build())
-            .setBody(message)
-            .emit()
+        emitLog(Severity.UNDEFINED_SEVERITY_NUMBER, tag, message, null)
 
         return Log.wtf(tag, message)
     }
@@ -245,21 +182,31 @@ object AndroidLogSubstitutions {
     @JvmStatic
     fun substitutionForWtf3(
         tag: String?,
-        message: String,
-        throwable: Throwable,
+        message: String?,
+        throwable: Throwable?,
     ): Int {
-        createLogRecordBuilder()
-            .setSeverity(Severity.UNDEFINED_SEVERITY_NUMBER)
-            .setAllAttributes(
-                Attributes
-                    .builder()
-                    .put(ANDROID_LOG_TAG_KEY, tag)
-                    .put(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
-                    .put(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
-                    .build(),
-            ).setBody(message)
-            .emit()
+        emitLog(Severity.UNDEFINED_SEVERITY_NUMBER, tag, message, throwable)
 
         return Log.wtf(tag, message, throwable)
+    }
+
+    private fun emitLog(
+        severity: Severity,
+        tag: String?,
+        message: String?,
+        throwable: Throwable?,
+    ) {
+        val builder = createLogRecordBuilder().setSeverity(severity)
+        if (tag != null) {
+            builder.setAttribute(ANDROID_LOG_TAG_KEY, tag)
+        }
+        if (message != null) {
+            builder.setBody(message)
+        }
+        if (throwable != null) {
+            builder.setAttribute(ExceptionAttributes.EXCEPTION_TYPE, getTypeName(throwable))
+            builder.setAttribute(ExceptionAttributes.EXCEPTION_STACKTRACE, printStacktrace(throwable))
+        }
+        builder.emit()
     }
 }

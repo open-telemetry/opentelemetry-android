@@ -114,6 +114,27 @@ class InstrumentationTest {
     }
 
     @Test
+    fun test_null_message_keeps_the_exception() {
+        val error = IllegalStateException("missing message")
+        LoggingTestUtil.eWithThrowable(tag, null, error)
+
+        val record = openTelemetryRumRule.inMemoryLogExporter.finishedLogRecordItems.single()
+        assertThat(record.bodyValue).isNull()
+        assertThat(record.attributes.get(ExceptionAttributes.EXCEPTION_TYPE)).isEqualTo(IllegalStateException::class.qualifiedName)
+        assertThat(record.attributes.get(ExceptionAttributes.EXCEPTION_STACKTRACE)).contains(error.message)
+    }
+
+    @Test
+    fun test_null_throwable_keeps_the_message() {
+        LoggingTestUtil.eWithThrowable(tag, "something failed", null)
+
+        val record = openTelemetryRumRule.inMemoryLogExporter.finishedLogRecordItems.single()
+        assertThat(record.bodyValue!!.asString()).isEqualTo("something failed")
+        assertThat(record.attributes.get(ExceptionAttributes.EXCEPTION_TYPE)).isNull()
+        assertThat(record.attributes.get(ExceptionAttributes.EXCEPTION_STACKTRACE)).isNull()
+    }
+
+    @Test
     fun test_wtf_logging() {
         val message = "testing wtf"
         LoggingTestUtil.wtf(tag, message)
