@@ -28,7 +28,7 @@ internal class PerActivityListener(
     private val lock = Any()
 
     @GuardedBy("lock")
-    private val drawDurationHistogram: MutableMap<Int, Int> = HashMap()
+    private val frameDurationHistogram: MutableMap<Int, Int> = HashMap()
 
     fun getActivityName(): String = activityName
 
@@ -42,22 +42,22 @@ internal class PerActivityListener(
             return
         }
 
-        val drawDurationsNs = frameMetrics.getMetric(FrameMetrics.DRAW_DURATION)
+        val totalDurationNs = frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION)
         // ignore values < 0; something must have gone wrong
-        if (drawDurationsNs >= 0) {
+        if (totalDurationNs >= 0) {
             synchronized(lock) {
                 // calculation copied from FrameMetricsAggregator
-                val durationMs = ((drawDurationsNs + NANOS_ROUNDING_VALUE) / NANOS_PER_MS).toInt()
-                val oldValue: Int = drawDurationHistogram.getOrDefault(durationMs, 0)
-                drawDurationHistogram[durationMs] = (oldValue + 1)
+                val durationMs = ((totalDurationNs + NANOS_ROUNDING_VALUE) / NANOS_PER_MS).toInt()
+                val oldValue: Int = frameDurationHistogram.getOrDefault(durationMs, 0)
+                frameDurationHistogram[durationMs] = (oldValue + 1)
             }
         }
     }
 
     fun resetMetrics(): Map<Int, Int> {
         synchronized(lock) {
-            val metrics = HashMap(drawDurationHistogram)
-            drawDurationHistogram.clear()
+            val metrics = HashMap(frameDurationHistogram)
+            frameDurationHistogram.clear()
             return metrics
         }
     }
