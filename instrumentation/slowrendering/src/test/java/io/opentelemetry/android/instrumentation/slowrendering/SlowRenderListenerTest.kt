@@ -177,7 +177,7 @@ class SlowRenderListenerTest {
         }
         val listener = activityListenerCaptor.captured
         for (duration in makeSomeDurations()) {
-            every { frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) } returns duration
+            every { frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION) } returns duration
             listener.onFrameMetricsAvailable(null, frameMetrics, 0)
         }
 
@@ -221,7 +221,7 @@ class SlowRenderListenerTest {
         }
         val listener = activityListenerCaptor.captured
         for (duration in makeSomeDurations()) {
-            every { frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) } returns duration
+            every { frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION) } returns duration
             listener.onFrameMetricsAvailable(null, frameMetrics, 0)
         }
 
@@ -231,12 +231,39 @@ class SlowRenderListenerTest {
     }
 
     @Test
+    fun slowLayoutExportsOnlySlowFrameEvent() {
+        reportFrameWithFastDraw(98L)
+
+        val event = otelTesting.logRecords.single()
+        assertThat(event.eventName).isEqualTo(APP_JANK_EVENT_NAME)
+        assertThat(event.attributes.get(APP_JANK_THRESHOLD_KEY)).isEqualTo(0.016)
+        assertThat(event.attributes.get(APP_JANK_FRAME_COUNT_KEY)).isEqualTo(1L)
+    }
+
+    @Test
+    fun frozenLayoutExportsBothSlowAndFrozenFrameEvents() {
+        reportFrameWithFastDraw(831L)
+
+        val events = otelTesting.logRecords
+        assertThat(events.map { it.eventName }).containsExactly(APP_JANK_EVENT_NAME, APP_JANK_EVENT_NAME)
+        assertThat(events.map { it.attributes.get(APP_JANK_THRESHOLD_KEY) }).containsExactly(0.016, 0.7)
+        assertThat(events.map { it.attributes.get(APP_JANK_FRAME_COUNT_KEY) }).containsExactly(1L, 1L)
+    }
+
+    private fun reportFrameWithFastDraw(totalMs: Long) {
+        val listener = PerActivityListener(activity)
+        every { frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) } returns TimeUnit.MILLISECONDS.toNanos(2)
+        every { frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION) } returns TimeUnit.MILLISECONDS.toNanos(totalMs)
+        listener.onFrameMetricsAvailable(null, frameMetrics, 0)
+        createEventReporter().reportSlow(listener.resetMetrics(), 1.0, listener.getActivityName())
+    }
+
+    @Test
     fun activityListenerSkipsFirstFrame() {
         val listener = PerActivityListener(activity)
         every { frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) } returns 1L
         listener.onFrameMetricsAvailable(null, frameMetrics, 99)
-        every { frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) }
-        verify(exactly = 0) { frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) }
+        verify(exactly = 0) { frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION) }
     }
 
     @Test
