@@ -259,6 +259,16 @@ class SlowRenderListenerTest {
     }
 
     @Test
+    fun activityListenerIgnoresUnavailableTotalDuration() {
+        val listener = PerActivityListener(activity)
+        every { frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION) } returns -1L
+
+        listener.onFrameMetricsAvailable(null, frameMetrics, 0)
+
+        assertThat(listener.resetMetrics()).isEmpty()
+    }
+
+    @Test
     fun activityListenerSkipsFirstFrame() {
         val listener = PerActivityListener(activity)
         every { frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) } returns 1L
