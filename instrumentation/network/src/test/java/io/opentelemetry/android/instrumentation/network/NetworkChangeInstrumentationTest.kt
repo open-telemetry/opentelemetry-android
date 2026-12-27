@@ -279,6 +279,20 @@ class NetworkChangeInstrumentationTest {
     }
 
     @Test
+    fun repeatedInstallRegistersListenersOnlyOnce() {
+        val (context, openTelemetryRum) = createTestDependencies()
+        val instrumentation = NetworkChangeInstrumentation()
+
+        instrumentation.install(context, openTelemetryRum)
+        instrumentation.install(context, openTelemetryRum)
+
+        verify(exactly = 1) {
+            currentNetworkProvider.addNetworkChangeListener(any())
+            appLifecycle.registerListener(any())
+        }
+    }
+
+    @Test
     fun reinstallationDoesNotDuplicateExtractors() {
         val networkChangeListenerSlots = mutableListOf<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()

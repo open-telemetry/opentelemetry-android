@@ -80,4 +80,31 @@ class ScreenOrientationInstrumentationTest {
             context.unregisterComponentCallbacks(any<ScreenOrientationDetector>())
         }
     }
+
+    @Test
+    fun `repeated install is a safe no-op and registers only once`() {
+        // when
+        sut.install(context, openTelemetryRum)
+        sut.install(context, openTelemetryRum)
+
+        // then
+        verify(exactly = 1) {
+            context.registerComponentCallbacks(any<ScreenOrientationDetector>())
+        }
+    }
+
+    @Test
+    fun `should register component callbacks again when installed after uninstall`() {
+        // given
+        sut.install(context, openTelemetryRum)
+        sut.uninstall(context, openTelemetryRum)
+
+        // when
+        sut.install(context, openTelemetryRum)
+
+        // then
+        verify(exactly = 2) {
+            context.registerComponentCallbacks(any<ScreenOrientationDetector>())
+        }
+    }
 }
