@@ -10,6 +10,8 @@
 
 ### 🛠️ Bug fixes
 
+- Calling `install()` more than once on the network change or screen orientation instrumentation no
+  longer registers duplicate listeners, which emitted duplicate events and leaked after `uninstall()`.
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native

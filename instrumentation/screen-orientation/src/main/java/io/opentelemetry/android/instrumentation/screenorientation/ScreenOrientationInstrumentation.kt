@@ -24,6 +24,9 @@ class ScreenOrientationInstrumentation : AndroidInstrumentation {
         context: Context,
         openTelemetryRum: OpenTelemetryRum,
     ) {
+        if (detector != null) {
+            return
+        }
         val logger =
             openTelemetryRum.openTelemetryKotlin
                 .loggerProvider
