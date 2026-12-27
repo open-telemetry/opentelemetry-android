@@ -14,6 +14,9 @@
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
   crash session.
+- The ANR instrumentation no longer reports `device.anr` events while a crash on the main thread is
+  being handled, for example while the system's crash dialog is open.
+  ([#2417](https://github.com/open-telemetry/opentelemetry-android/issues/2417))
 
 ## Version 1.9.0 (2026-11-19)
 

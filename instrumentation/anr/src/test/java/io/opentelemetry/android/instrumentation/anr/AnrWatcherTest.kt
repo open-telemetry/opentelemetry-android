@@ -25,6 +25,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class AnrWatcherTest {
     @get:Rule
@@ -81,6 +83,51 @@ class AnrWatcherTest {
             }
             anrWatcher.run()
         }
+        assertThat(otelTesting.logRecords).isEmpty()
+    }
+
+    @Test
+    fun noAnr_mainThreadCrashed() {
+        val handlingCrash = CountDownLatch(1)
+        val dialogClosed = CountDownLatch(1)
+        // Android's own handler blocks like this until the crash dialog is closed
+        val crashedThread =
+            thread(start = false) { throw IllegalStateException("boom") }.apply {
+                setUncaughtExceptionHandler { _, _ ->
+                    handlingCrash.countDown()
+                    dialogClosed.await()
+                }
+                start()
+            }
+        handlingCrash.await()
+        every { handler.post(any()) } returns true
+        val anrWatcher = AnrWatcher(handler, crashedThread, logger, emptyList(), 1)
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+        dialogClosed.countDown()
+
+        assertThat(otelTesting.logRecords).isEmpty()
+    }
+
+    @Test
+    fun noAnr_mainThreadCrashed_beforeApi26() {
+        val crashedThread =
+            object : Thread() {
+                override fun getStackTrace() =
+                    arrayOf(
+                        StackTraceElement("com.example.CrashHandler", "uncaughtException", "CrashHandler.kt", 1),
+                        StackTraceElement("java.lang.ThreadGroup", "uncaughtException", "ThreadGroup.java", 1),
+                    )
+            }
+        every { handler.post(any()) } returns true
+        val anrWatcher = AnrWatcher(handler, crashedThread, logger, emptyList(), 1)
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+
         assertThat(otelTesting.logRecords).isEmpty()
     }
 
