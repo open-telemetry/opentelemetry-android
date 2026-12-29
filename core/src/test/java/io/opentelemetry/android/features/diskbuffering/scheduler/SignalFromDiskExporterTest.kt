@@ -188,6 +188,73 @@ class SignalFromDiskExporterTest {
 
     @Test
     fun `retry a failed log batch before reading the next batch from disk`(@TempDir dir: File) {
+        withLogBatches(dir, CompletableResultCode.ofFailure()) { reader, attempts ->
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(attempts).containsExactly("A")
+            assertThat(reader.exportLogsFromDisk()).isTrue()
+            assertThat(attempts).containsExactly("A", "A", "B")
+        }
+    }
+
+    @Test
+    fun `do not resend a timed out batch that succeeds later`(@TempDir dir: File) {
+        val result = CompletableResultCode()
+        withLogBatches(dir, result) { reader, attempts ->
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(attempts).containsExactly("A")
+
+            result.succeed()
+            assertThat(reader.exportLogsFromDisk()).isTrue()
+            assertThat(attempts).containsExactly("A", "B")
+        }
+    }
+
+    @Test
+    fun `retry a timed out batch when it eventually fails`(@TempDir dir: File) {
+        val result = CompletableResultCode()
+        withLogBatches(dir, result) { reader, attempts ->
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            result.fail()
+            assertThat(reader.exportLogsFromDisk()).isTrue()
+            assertThat(attempts).containsExactly("A", "A", "B")
+        }
+    }
+
+    @Test
+    fun `a pending span export does not block metrics or logs`() {
+        every { spanStorage.iterator() } returns makeIterator(1)
+        every { metricStorage.iterator() } returns makeIterator(1)
+        every { logStorage.iterator() } returns makeIterator(1)
+        every { spanExporter.export(any()) } returns CompletableResultCode()
+        every { metricExporter.export(any()) } returns CompletableResultCode.ofSuccess()
+        every { logExporter.export(any()) } returns CompletableResultCode.ofSuccess()
+        val reader = SignalFromDiskExporter(spanStorage, spanExporter, logStorage, logExporter, metricStorage, metricExporter, 0)
+
+        assertThat(reader.exportAllSignalsFromDisk()).isFalse()
+        assertThat(reader.exportAllSignalsFromDisk()).isFalse()
+        verify(exactly = 1) { spanExporter.export(any()) }
+        verify(exactly = 1) { metricExporter.export(any()) }
+        verify(exactly = 1) { logExporter.export(any()) }
+    }
+
+    @Test
+    fun `a reentrant export cannot advance the same iterator`() {
+        every { metricStorage.iterator() } returns makeIterator(2)
+        every { metricExporter.export(any()) } answers {
+            assertThat(instance.exportMetricsFromDisk()).isFalse()
+            CompletableResultCode.ofSuccess()
+        }
+
+        assertThat(instance.exportMetricsFromDisk()).isTrue()
+        verify(exactly = 2) { metricExporter.export(any()) }
+    }
+
+    private fun withLogBatches(
+        dir: File,
+        firstResult: CompletableResultCode,
+        check: (SignalFromDiskExporter, List<String>) -> Unit,
+    ) {
         FileLogRecordStorage.create(dir).use { writer ->
             for (body in listOf("A", "B")) {
                 val log = TestLogRecordData.builder().setBody(body).build()
@@ -197,15 +264,12 @@ class SignalFromDiskExporterTest {
         val attempts = mutableListOf<String>()
         every { logExporter.export(any()) } answers {
             attempts.add(firstArg<Collection<LogRecordData>>().single().bodyValue!!.asString())
-            if (attempts.size == 1) CompletableResultCode.ofFailure() else CompletableResultCode.ofSuccess()
+            if (attempts.size == 1) firstResult else CompletableResultCode.ofSuccess()
         }
 
         FileLogRecordStorage.create(dir).use { storage ->
-            val reader = SignalFromDiskExporter(null, null, storage, logExporter, null, null)
-            assertThat(reader.exportLogsFromDisk()).isFalse()
-            assertThat(attempts).containsExactly("A")
-            assertThat(reader.exportLogsFromDisk()).isTrue()
-            assertThat(attempts).containsExactly("A", "A", "B")
+            val reader = SignalFromDiskExporter(null, null, storage, logExporter, null, null, exportTimeoutInMillis = 0)
+            check(reader, attempts)
         }
         FileLogRecordStorage.create(dir).use { reopened ->
             assertThat(reopened.iterator().hasNext()).isFalse()
