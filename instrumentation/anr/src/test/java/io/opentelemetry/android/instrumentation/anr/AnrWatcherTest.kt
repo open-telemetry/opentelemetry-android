@@ -158,6 +158,19 @@ class AnrWatcherTest {
     }
 
     @Test
+    fun anr_detected_emptyStackTrace() {
+        // a thread that was never started has no stack trace
+        val anrWatcher = AnrWatcher(handler, Thread(), logger, emptyList(), 1)
+        every { handler.post(any()) } returns true
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+
+        assertThat(otelTesting.logRecords.map { it.eventName }).containsExactly(DEVICE_ANR_EVENT_NAME)
+    }
+
+    @Test
     fun anr_extractorAttributesIncluded() {
         val extracted =
             Attributes
