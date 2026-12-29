@@ -187,7 +187,9 @@ class SignalFromDiskExporterTest {
     }
 
     @Test
-    fun `retry a failed log batch before reading the next batch from disk`(@TempDir dir: File) {
+    fun `retry a failed log batch before reading the next batch from disk`(
+        @TempDir dir: File,
+    ) {
         withLogBatches(dir, CompletableResultCode.ofFailure()) { reader, attempts ->
             assertThat(reader.exportLogsFromDisk()).isFalse()
             assertThat(attempts).containsExactly("A")
@@ -197,7 +199,9 @@ class SignalFromDiskExporterTest {
     }
 
     @Test
-    fun `do not resend a timed out batch that succeeds later`(@TempDir dir: File) {
+    fun `do not resend a timed out batch that succeeds later`(
+        @TempDir dir: File,
+    ) {
         val result = CompletableResultCode()
         withLogBatches(dir, result) { reader, attempts ->
             assertThat(reader.exportLogsFromDisk()).isFalse()
@@ -211,7 +215,9 @@ class SignalFromDiskExporterTest {
     }
 
     @Test
-    fun `retry a timed out batch when it eventually fails`(@TempDir dir: File) {
+    fun `retry a timed out batch when it eventually fails`(
+        @TempDir dir: File,
+    ) {
         val result = CompletableResultCode()
         withLogBatches(dir, result) { reader, attempts ->
             assertThat(reader.exportLogsFromDisk()).isFalse()
@@ -248,6 +254,54 @@ class SignalFromDiskExporterTest {
 
         assertThat(instance.exportMetricsFromDisk()).isTrue()
         verify(exactly = 2) { metricExporter.export(any()) }
+    }
+
+    @Test
+    fun `an expired pending batch does not block later batches indefinitely`() {
+        every { spanStorage.iterator() } returns makeIterator(2)
+        every { spanExporter.export(any()) } returns CompletableResultCode() andThen CompletableResultCode.ofSuccess()
+        val reader =
+            SignalFromDiskExporter(
+                spanStorage,
+                spanExporter,
+                null,
+                null,
+                null,
+                null,
+                exportTimeoutInMillis = 0,
+                maxPendingAgeMillis = 0,
+            )
+
+        assertThat(reader.exportSpansFromDisk()).isFalse()
+        assertThat(reader.exportSpansFromDisk()).isFalse()
+        assertThat(reader.exportSpansFromDisk()).isTrue()
+        verify(exactly = 2) { spanExporter.export(any()) }
+    }
+
+    @Test
+    fun `a failed batch remains on disk across repeated attempts and reopening`(
+        @TempDir dir: File,
+    ) {
+        val log = TestLogRecordData.builder().setBody("only").build()
+        FileLogRecordStorage.create(dir).use { writer ->
+            assertThat(writer.write(listOf(log)).isSuccess).isTrue()
+        }
+        every { logExporter.export(any()) } returns CompletableResultCode.ofFailure()
+        FileLogRecordStorage.create(dir).use { storage ->
+            val reader = SignalFromDiskExporter(null, null, storage, logExporter, null, null)
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+        }
+        verify(exactly = 2) { logExporter.export(any()) }
+        FileLogRecordStorage.create(dir).use { reopened ->
+            assertThat(
+                reopened
+                    .single()
+                    .single()
+                    .bodyValue!!
+                    .asString(),
+            ).isEqualTo("only")
+        }
     }
 
     private fun withLogBatches(

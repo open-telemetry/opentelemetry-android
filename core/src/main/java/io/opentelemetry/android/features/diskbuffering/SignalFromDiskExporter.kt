@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Entrypoint to read and export previously cached signals.
  */
 class SignalFromDiskExporter
-    @JvmOverloads
     internal constructor(
         spanStorage: SignalStorage.Span?,
         spanExporter: SpanExporter?,
@@ -27,7 +26,19 @@ class SignalFromDiskExporter
         metricStorage: SignalStorage.Metric?,
         metricExporter: MetricExporter?,
         private val exportTimeoutInMillis: Long = TimeUnit.SECONDS.toMillis(5),
+        private val maxPendingAgeMillis: Long,
     ) {
+        @JvmOverloads
+        internal constructor(
+            spanStorage: SignalStorage.Span?,
+            spanExporter: SpanExporter?,
+            logStorage: SignalStorage.LogRecord?,
+            logExporter: LogRecordExporter?,
+            metricStorage: SignalStorage.Metric?,
+            metricExporter: MetricExporter?,
+            exportTimeoutInMillis: Long = TimeUnit.SECONDS.toMillis(5),
+        ) : this(spanStorage, spanExporter, logStorage, logExporter, metricStorage, metricExporter, exportTimeoutInMillis, Long.MAX_VALUE)
+
         private val spanReader =
             if (spanStorage != null && spanExporter != null) BatchReader(spanStorage, spanExporter::export) else null
         private val metricReader =
@@ -67,31 +78,55 @@ class SignalFromDiskExporter
             private val exporter: (MutableCollection<T>) -> CompletableResultCode,
         ) {
             private val exporting = AtomicBoolean()
-            private var pending: MutableCollection<T>? = null
-            private var lastAttempt: CompletableResultCode? = null
+            private var pending: PendingBatch<T>? = null
 
             fun export(): Boolean {
                 if (!exporting.compareAndSet(false, true)) return false
                 try {
-                    val batches = storage.iterator()
+                    val current = pending
+                    if (current != null && !resume(current)) return false
+                    pending = null
+
                     // Even hasNext() deletes the last batch returned by file storage.
-                    while (pending != null || batches.hasNext()) {
-                        val batch = pending ?: batches.next().also { pending = it }
-                        val previous = lastAttempt
-                        if (previous != null && !previous.isDone) return false
-                        if (previous == null || !previous.isSuccess) {
-                            val result = exporter(batch)
-                            lastAttempt = result
-                            if (!result.join(exportTimeoutInMillis, TimeUnit.MILLISECONDS).isSuccess) return false
-                        }
+                    for (items in storage) {
+                        val batch = PendingBatch(items)
+                        pending = batch
+                        if (!send(batch)) return false
                         pending = null
-                        lastAttempt = null
                     }
                     return true
                 } finally {
                     exporting.set(false)
                 }
             }
+
+            private fun resume(batch: PendingBatch<T>): Boolean {
+                val result = batch.attempt
+                if (result != null && result.isDone) {
+                    if (result.isSuccess) return true
+                    batch.attempt = null
+                }
+                // An unresponsive exporter must not block newer files indefinitely.
+                if (System.currentTimeMillis() - batch.readAtMillis >= maxPendingAgeMillis) {
+                    pending = null
+                    return false
+                }
+                // A timed out attempt may still complete. Only retry a known failure.
+                return batch.attempt == null && send(batch)
+            }
+
+            private fun send(batch: PendingBatch<T>): Boolean {
+                val result = exporter(batch.items)
+                batch.attempt = result
+                return result.join(exportTimeoutInMillis, TimeUnit.MILLISECONDS).isSuccess
+            }
+        }
+
+        private class PendingBatch<T>(
+            val items: MutableCollection<T>,
+        ) {
+            val readAtMillis = System.currentTimeMillis()
+            var attempt: CompletableResultCode? = null
         }
 
         /**

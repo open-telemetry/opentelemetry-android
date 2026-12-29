@@ -606,6 +606,8 @@ class OpenTelemetryRumBuilder internal constructor(
                         logExporter = initialLogs,
                         metricStorage = metricStorage,
                         metricExporter = initialMetrics,
+                        // A batch is already at least minFileAgeForReadMillis old when first read.
+                        maxPendingAgeMillis = fileConfig.maxFileAgeForReadMillis - fileConfig.minFileAgeForReadMillis,
                     )
                 } else {
                     null
