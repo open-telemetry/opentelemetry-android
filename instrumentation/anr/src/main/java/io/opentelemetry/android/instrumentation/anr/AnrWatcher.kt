@@ -77,7 +77,11 @@ internal class AnrWatcher(
             // only report once per 5s.
             anrCounter.set(0)
             try {
-                emitAnrEvent(mainThread.stackTrace)
+                val stackTrace = mainThread.stackTrace
+                // a crashed process can stay alive until its crash dialog is closed
+                if (!stackTrace.isHandlingUncaughtException()) {
+                    emitAnrEvent(stackTrace)
+                }
             } catch (e: Exception) {
                 // a failure here (e.g. in a user supplied extractor) must not cancel the polling
                 Log.w(RumConstants.OTEL_RUM_LOG_TAG, "Failed to emit ANR event", e)
@@ -107,6 +111,19 @@ internal class AnrWatcher(
             stackTraceString.append(stackTraceElement).append("\n")
         }
         return stackTraceString.toString()
+    }
+}
+
+/**
+ * The runtime starts a crashed thread's handlers from Thread.dispatchUncaughtException, or
+ * directly from ThreadGroup.uncaughtException before API 26.
+ */
+private fun Array<StackTraceElement>.isHandlingUncaughtException(): Boolean {
+    val entryPoint = lastOrNull() ?: return false
+    return when (entryPoint.className) {
+        "java.lang.Thread" -> entryPoint.methodName == "dispatchUncaughtException"
+        "java.lang.ThreadGroup" -> entryPoint.methodName == "uncaughtException"
+        else -> false
     }
 }
 

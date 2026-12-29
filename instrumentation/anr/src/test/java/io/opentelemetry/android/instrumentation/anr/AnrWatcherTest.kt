@@ -25,6 +25,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class AnrWatcherTest {
     @get:Rule
@@ -85,6 +87,51 @@ class AnrWatcherTest {
     }
 
     @Test
+    fun noAnr_mainThreadCrashed() {
+        val handlingCrash = CountDownLatch(1)
+        val dialogClosed = CountDownLatch(1)
+        // Android's own handler blocks like this until the crash dialog is closed
+        val crashedThread =
+            thread(start = false) { throw IllegalStateException("boom") }.apply {
+                setUncaughtExceptionHandler { _, _ ->
+                    handlingCrash.countDown()
+                    dialogClosed.await()
+                }
+                start()
+            }
+        handlingCrash.await()
+        every { handler.post(any()) } returns true
+        val anrWatcher = AnrWatcher(handler, crashedThread, logger, emptyList(), 1)
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+        dialogClosed.countDown()
+
+        assertThat(otelTesting.logRecords).isEmpty()
+    }
+
+    @Test
+    fun noAnr_mainThreadCrashed_beforeApi26() {
+        val crashedThread =
+            object : Thread() {
+                override fun getStackTrace() =
+                    arrayOf(
+                        StackTraceElement("com.example.CrashHandler", "uncaughtException", "CrashHandler.kt", 1),
+                        StackTraceElement("java.lang.ThreadGroup", "uncaughtException", "ThreadGroup.java", 1),
+                    )
+            }
+        every { handler.post(any()) } returns true
+        val anrWatcher = AnrWatcher(handler, crashedThread, logger, emptyList(), 1)
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+
+        assertThat(otelTesting.logRecords).isEmpty()
+    }
+
+    @Test
     fun anr_detected() {
         val anrWatcher = AnrWatcher(handler, mainThread, logger, emptyList(), 1)
         every { handler.post(any()) } returns true
@@ -108,6 +155,19 @@ class AnrWatcherTest {
 
         assertThat(otelTesting.logRecords).hasSize(2)
         assertThat(otelTesting.logRecords.map { it.eventName }).containsOnly(DEVICE_ANR_EVENT_NAME)
+    }
+
+    @Test
+    fun anr_detected_emptyStackTrace() {
+        // a thread that was never started has no stack trace
+        val anrWatcher = AnrWatcher(handler, Thread(), logger, emptyList(), 1)
+        every { handler.post(any()) } returns true
+
+        for (i in 0..4) {
+            anrWatcher.run()
+        }
+
+        assertThat(otelTesting.logRecords.map { it.eventName }).containsExactly(DEVICE_ANR_EVENT_NAME)
     }
 
     @Test
