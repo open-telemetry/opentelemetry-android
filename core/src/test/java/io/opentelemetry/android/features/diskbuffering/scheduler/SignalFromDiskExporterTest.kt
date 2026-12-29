@@ -12,13 +12,18 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.android.features.diskbuffering.SignalFromDiskExporter
 import io.opentelemetry.contrib.disk.buffering.storage.SignalStorage
+import io.opentelemetry.contrib.disk.buffering.storage.impl.FileLogRecordStorage
 import io.opentelemetry.sdk.common.CompletableResultCode
+import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.metrics.export.MetricExporter
+import io.opentelemetry.sdk.testing.logs.TestLogRecordData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 class SignalFromDiskExporterTest {
     @MockK
@@ -179,6 +184,32 @@ class SignalFromDiskExporterTest {
         val spansOnly = SignalFromDiskExporter(spanStorage, spanExporter, null, null, null, null)
         assertThat(spansOnly.exportAllSignalsFromDisk()).isTrue()
         verify(exactly = 1) { spanExporter.export(any()) }
+    }
+
+    @Test
+    fun `retry a failed log batch before reading the next batch from disk`(@TempDir dir: File) {
+        FileLogRecordStorage.create(dir).use { writer ->
+            for (body in listOf("A", "B")) {
+                val log = TestLogRecordData.builder().setBody(body).build()
+                assertThat(writer.write(listOf(log)).isSuccess).isTrue()
+            }
+        }
+        val attempts = mutableListOf<String>()
+        every { logExporter.export(any()) } answers {
+            attempts.add(firstArg<Collection<LogRecordData>>().single().bodyValue!!.asString())
+            if (attempts.size == 1) CompletableResultCode.ofFailure() else CompletableResultCode.ofSuccess()
+        }
+
+        FileLogRecordStorage.create(dir).use { storage ->
+            val reader = SignalFromDiskExporter(null, null, storage, logExporter, null, null)
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(attempts).containsExactly("A")
+            assertThat(reader.exportLogsFromDisk()).isTrue()
+            assertThat(attempts).containsExactly("A", "A", "B")
+        }
+        FileLogRecordStorage.create(dir).use { reopened ->
+            assertThat(reopened.iterator().hasNext()).isFalse()
+        }
     }
 
     private inline fun <reified T : Any> makeIterator(size: Int): MutableIterator<List<T>> =
