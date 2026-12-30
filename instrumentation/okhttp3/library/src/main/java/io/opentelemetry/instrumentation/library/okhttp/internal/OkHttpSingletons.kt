@@ -96,7 +96,7 @@ object OkHttpSingletons {
     val CALLBACK_CONTEXT_INTERCEPTOR: Interceptor =
         Interceptor { chain: Interceptor.Chain ->
             val request = chain.request()
-            val context = OkHttpCallbackAdviceHelper.tryRecoverPropagatedContextFromCallback(request)
+            val context = OkHttpCallbackAdviceHelper.takeContext(chain)
             context?.makeCurrent()?.use {
                 return@Interceptor chain.proceed(request)
             }

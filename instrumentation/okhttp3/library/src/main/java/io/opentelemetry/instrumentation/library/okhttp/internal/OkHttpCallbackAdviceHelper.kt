@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.library.okhttp.internal
 import io.opentelemetry.context.Context
 import io.opentelemetry.instrumentation.api.util.VirtualField
 import okhttp3.Call
+import okhttp3.Interceptor
 import okhttp3.Request
 
 /**
@@ -15,30 +16,39 @@ import okhttp3.Request
  * any time.
  */
 internal object OkHttpCallbackAdviceHelper {
+    // Interceptor.Chain exposes the executing call since OkHttp 3.9.
+    private val supportsCall =
+        try {
+            Interceptor.Chain::class.java.getMethod("call")
+            true
+        } catch (_: NoSuchMethodException) {
+            false
+        }
+    private val callContext = VirtualField.find(Call::class.java, Context::class.java)
+    private val legacyRequestContext = VirtualField.find(Request::class.java, Context::class.java)
+
     @JvmStatic
     fun propagateContext(call: Call): Boolean {
         val context = Context.current()
-        if (shouldPropagateContext(context)) {
-            val virtualField =
-                VirtualField.find(
-                    Request::class.java,
-                    Context::class.java,
-                )
-            virtualField.set(call.request(), context)
-            return true
+        if (context == Context.root()) {
+            return false
         }
-        return false
+
+        if (supportsCall) {
+            callContext.set(call, context)
+        } else {
+            legacyRequestContext.set(call.request(), context)
+        }
+        return true
     }
 
-    @JvmStatic
-    fun tryRecoverPropagatedContextFromCallback(request: Request): Context? {
-        val virtualField =
-            VirtualField.find(
-                Request::class.java,
-                Context::class.java,
-            )
-        return virtualField.get(request)
+    fun takeContext(chain: Interceptor.Chain): Context? {
+        if (!supportsCall) {
+            return legacyRequestContext.get(chain.request())
+        }
+        val call = chain.call()
+        val context = callContext.get(call) ?: return null
+        callContext.set(call, null)
+        return context
     }
-
-    private fun shouldPropagateContext(context: Context): Boolean = context != Context.root()
 }
