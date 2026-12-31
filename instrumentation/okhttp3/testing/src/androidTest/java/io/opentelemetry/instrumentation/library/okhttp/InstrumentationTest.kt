@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.library.okhttp
 import io.opentelemetry.android.test.common.OpenTelemetryRumRule
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanKind
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.trace.SdkTracerProvider
@@ -26,7 +27,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class InstrumentationTest {
     private lateinit var server: MockWebServer
@@ -128,6 +131,62 @@ class InstrumentationTest {
             openTelemetryRumRule.inMemorySpanExporter.finishedSpanItems.size
                 .toLong(),
         ).isEqualTo(2)
+    }
+
+    @Test
+    fun synchronousCallReusingAnEnqueuedRequestUsesItsOwnParent() {
+        repeat(2) { server.enqueue(MockResponse.Builder().code(200).build()) }
+        val client = OkHttpClient()
+        val request = Request.Builder().url(server.url("/shared")).build()
+        val firstParent = openTelemetryRumRule.getSpan()
+        val callbackSpan = CompletableFuture<Span>()
+
+        try {
+            firstParent.makeCurrent().use {
+                client.newCall(request).enqueue(
+                    object : Callback {
+                        override fun onFailure(
+                            call: Call,
+                            e: IOException,
+                        ) {
+                            callbackSpan.completeExceptionally(e)
+                        }
+
+                        override fun onResponse(
+                            call: Call,
+                            response: Response,
+                        ) {
+                            response.close()
+                            callbackSpan.complete(Span.current())
+                        }
+                    },
+                )
+            }
+            assertThat(callbackSpan.get(5, TimeUnit.SECONDS)).isSameAs(firstParent)
+        } finally {
+            firstParent.end()
+        }
+        assertClientTrace(firstParent)
+
+        val secondParent = openTelemetryRumRule.getSpan()
+        try {
+            secondParent.makeCurrent().use {
+                client.newCall(request).execute().close()
+            }
+        } finally {
+            secondParent.end()
+        }
+        assertClientTrace(secondParent)
+    }
+
+    private fun assertClientTrace(parent: Span) {
+        val request = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+        val clientSpan =
+            openTelemetryRumRule.inMemorySpanExporter.finishedSpanItems.single {
+                it.kind == SpanKind.CLIENT && it.parentSpanId == parent.spanContext.spanId
+            }
+        assertThat(clientSpan.traceId).isEqualTo(parent.spanContext.traceId)
+        assertThat(request.headers["traceparent"]).startsWith("00-${clientSpan.traceId}-${clientSpan.spanId}-")
     }
 
     @Test
