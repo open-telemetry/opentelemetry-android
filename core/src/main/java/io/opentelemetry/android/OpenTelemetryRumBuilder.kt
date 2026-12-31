@@ -614,7 +614,15 @@ class OpenTelemetryRumBuilder internal constructor(
             return DiskBufferingResult(
                 spanExporter = spanStorage?.let { SpanToDiskExporter.builder(it).build() } ?: initialSpans,
                 logsExporter = logStorage?.let { LogRecordToDiskExporter.builder(it).build() } ?: initialLogs,
-                metricExporter = metricStorage?.let { MetricToDiskExporter.builder(it).build() } ?: initialMetrics,
+                metricExporter =
+                    if (metricStorage != null && initialMetrics != null) {
+                        MetricToDiskExporter
+                            .builder(metricStorage)
+                            .setAggregationTemporalitySelector(initialMetrics)
+                            .build()
+                    } else {
+                        initialMetrics
+                    },
                 signalFromDiskExporter = signalFromDiskExporter,
             )
         } catch (e: Exception) {
