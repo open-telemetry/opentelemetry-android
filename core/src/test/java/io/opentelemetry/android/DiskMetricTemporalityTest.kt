@@ -31,11 +31,14 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class DiskMetricTemporalityTest {
+    private val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
     @get:Rule
     val folder = TemporaryFolder()
 
     @After
     fun tearDown() {
+        Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         SignalFromDiskExporter.resetForTesting()
     }
 
