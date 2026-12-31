@@ -18,8 +18,9 @@ public class OkHttpCallbackAdvice {
     public static void enter(
             @Advice.This Call call,
             @Advice.Argument(value = 0, readOnly = false) Callback callback) {
-        if (OkHttpCallbackAdviceHelper.propagateContext(call)) {
-            callback = new TracingCallback(callback, Context.current());
+        Context context = OkHttpCallbackAdviceHelper.captureContext(call);
+        if (context != null) {
+            callback = new TracingCallback(callback, context);
         }
     }
 }

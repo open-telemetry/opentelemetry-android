@@ -28,10 +28,10 @@ internal object OkHttpCallbackAdviceHelper {
     private val legacyRequestContext = VirtualField.find(Request::class.java, Context::class.java)
 
     @JvmStatic
-    fun propagateContext(call: Call): Boolean {
+    fun captureContext(call: Call): Context? {
         val context = Context.current()
         if (context == Context.root()) {
-            return false
+            return null
         }
 
         if (supportsCall) {
@@ -39,7 +39,7 @@ internal object OkHttpCallbackAdviceHelper {
         } else {
             legacyRequestContext.set(call.request(), context)
         }
-        return true
+        return context
     }
 
     fun takeContext(chain: Interceptor.Chain): Context? {

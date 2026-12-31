@@ -31,8 +31,8 @@ internal class OkHttpContextPropagationTest {
         val a = Context.current().with(key, "a")
         val b = Context.current().with(key, "b")
 
-        a.makeCurrent().use { OkHttpCallbackAdviceHelper.propagateContext(first) }
-        b.makeCurrent().use { OkHttpCallbackAdviceHelper.propagateContext(second) }
+        a.makeCurrent().use { OkHttpCallbackAdviceHelper.captureContext(first) }
+        b.makeCurrent().use { OkHttpCallbackAdviceHelper.captureContext(second) }
 
         assertContextDuringCall(first, a)
         assertContextDuringCall(second, b)
@@ -42,7 +42,7 @@ internal class OkHttpContextPropagationTest {
     fun clonedCallDoesNotInheritTheOriginalContext() {
         val original = client.newCall(request)
         val parent = Context.current().with(key, "original")
-        parent.makeCurrent().use { OkHttpCallbackAdviceHelper.propagateContext(original) }
+        parent.makeCurrent().use { OkHttpCallbackAdviceHelper.captureContext(original) }
 
         assertContextDuringCall(original.clone(), Context.current())
         assertContextDuringCall(original, parent)
