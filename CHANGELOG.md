@@ -10,6 +10,8 @@
 
 ### 🛠️ Bug fixes
 
+- Disk buffering now preserves the metric exporter's aggregation temporality for each instrument type.
+  ([#1390](https://github.com/open-telemetry/opentelemetry-android/issues/1390))
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
