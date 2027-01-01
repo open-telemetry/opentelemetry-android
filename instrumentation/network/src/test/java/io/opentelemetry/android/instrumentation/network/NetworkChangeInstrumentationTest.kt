@@ -63,10 +63,13 @@ class NetworkChangeInstrumentationTest {
     @MockK
     lateinit var appLifecycle: AppLifecycle
 
+    private val registeredListener = slot<ApplicationStateListener>()
+
     @Before
     fun setUp() {
         otelTesting = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
+        every { appLifecycle.registerListener(capture(registeredListener)) } returns Unit
     }
 
     @After
@@ -81,6 +84,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -104,6 +108,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -139,6 +144,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -203,6 +209,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -227,6 +234,7 @@ class NetworkChangeInstrumentationTest {
         val networkChangeListenerSlot = slot<NetworkChangeListener>()
         val (context, openTelemetryRum) = createTestDependencies()
         NetworkChangeInstrumentation().install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))
@@ -293,6 +301,7 @@ class NetworkChangeInstrumentationTest {
         instrumentation.install(context, openTelemetryRum)
         instrumentation.uninstall(context, openTelemetryRum)
         instrumentation.install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         // Verify that additionalAttributeExtractors was not polluted with default extractors
         assertThat(instrumentation.additionalAttributeExtractors).containsExactly(customExtractor)
@@ -327,6 +336,7 @@ class NetworkChangeInstrumentationTest {
         val instrumentation = NetworkChangeInstrumentation()
         instrumentation.addAttributesExtractor(NetworkAttributesExtractor { _, _ -> error("boom") })
         instrumentation.install(context, openTelemetryRum)
+        registeredListener.captured.onApplicationForegrounded()
 
         verify {
             currentNetworkProvider.addNetworkChangeListener(capture(networkChangeListenerSlot))

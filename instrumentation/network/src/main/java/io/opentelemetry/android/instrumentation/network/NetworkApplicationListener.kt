@@ -19,8 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal class NetworkApplicationListener(
     private val currentNetworkProvider: CurrentNetworkProvider,
+    initiallyForeground: Boolean,
 ) : ApplicationStateListener {
-    private val shouldEmitChangeEvents = AtomicBoolean(true)
+    private val shouldEmitChangeEvents = AtomicBoolean(initiallyForeground)
     private var networkChangeListener: TracingNetworkChangeListener? = null
 
     @VisibleForTesting

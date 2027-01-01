@@ -7,6 +7,8 @@ package io.opentelemetry.android.instrumentation.network
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.auto.service.AutoService
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
@@ -42,10 +44,18 @@ class NetworkChangeInstrumentation : AndroidInstrumentation {
         openTelemetryRum: OpenTelemetryRum,
     ) {
         val extractors = listOf(NetworkChangeAttributesExtractor()) + additionalAttributeExtractors
-        val listener = NetworkApplicationListener(NetworkProviderHolder.get(context))
+        val networkProvider = NetworkProviderHolder.get(context)
         val logger = openTelemetryRum.openTelemetry.logsBridge["io.opentelemetry.network"]
+        val appLifecycle = get(context).appLifecycle
+        // AppLifecycle only reports transitions, so installation may have missed the first onStart.
+        val processState = ProcessLifecycleOwner.get().lifecycle.currentState
+        val listener =
+            NetworkApplicationListener(
+                networkProvider,
+                initiallyForeground = processState.isAtLeast(Lifecycle.State.STARTED),
+            )
+        appLifecycle.registerListener(listener)
         listener.startMonitoring(logger, extractors)
-        get(context).appLifecycle.registerListener(listener)
         networkApplicationListener = listener
     }
 

@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":agent-api"))
     implementation(project(":semconv"))
     implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.opentelemetry.semconv.kotlin)
     implementation(libs.opentelemetry.sdk)
     implementation(libs.opentelemetry.instrumentation.api)
