@@ -199,6 +199,18 @@ class SignalFromDiskExporterTest {
     }
 
     @Test
+    fun `retry only the failed batch after a successful disk export`(
+        @TempDir dir: File,
+    ) {
+        withLogBatches(dir, CompletableResultCode.ofFailure(), attemptNumber = 2) { reader, attempts ->
+            assertThat(reader.exportLogsFromDisk()).isFalse()
+            assertThat(attempts).containsExactly("A", "B")
+            assertThat(reader.exportLogsFromDisk()).isTrue()
+            assertThat(attempts).containsExactly("A", "B", "B")
+        }
+    }
+
+    @Test
     fun `do not resend a timed out batch that succeeds later`(
         @TempDir dir: File,
     ) {
@@ -294,19 +306,15 @@ class SignalFromDiskExporterTest {
         }
         verify(exactly = 2) { logExporter.export(any()) }
         FileLogRecordStorage.create(dir).use { reopened ->
-            assertThat(
-                reopened
-                    .single()
-                    .single()
-                    .bodyValue!!
-                    .asString(),
-            ).isEqualTo("only")
+            val stored = reopened.single().single()
+            assertThat(stored.bodyValue!!.asString()).isEqualTo("only")
         }
     }
 
     private fun withLogBatches(
         dir: File,
-        firstResult: CompletableResultCode,
+        result: CompletableResultCode,
+        attemptNumber: Int = 1,
         check: (SignalFromDiskExporter, List<String>) -> Unit,
     ) {
         FileLogRecordStorage.create(dir).use { writer ->
@@ -318,7 +326,7 @@ class SignalFromDiskExporterTest {
         val attempts = mutableListOf<String>()
         every { logExporter.export(any()) } answers {
             attempts.add(firstArg<Collection<LogRecordData>>().single().bodyValue!!.asString())
-            if (attempts.size == 1) firstResult else CompletableResultCode.ofSuccess()
+            if (attempts.size == attemptNumber) result else CompletableResultCode.ofSuccess()
         }
 
         FileLogRecordStorage.create(dir).use { storage ->
