@@ -7,6 +7,8 @@ package io.opentelemetry.android.instrumentation.network
 
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.opentelemetry.android.common.RumConstants
 import io.opentelemetry.android.internal.services.applifecycle.ApplicationStateListener
 import io.opentelemetry.android.internal.services.network.CurrentNetwork
@@ -20,7 +22,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class NetworkApplicationListener(
     private val currentNetworkProvider: CurrentNetworkProvider,
 ) : ApplicationStateListener {
-    private val shouldEmitChangeEvents = AtomicBoolean(true)
+    // AppLifecycle only reports transitions, so installation may have missed the first onStart.
+    private val shouldEmitChangeEvents =
+        AtomicBoolean(
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED),
+        )
     private var networkChangeListener: TracingNetworkChangeListener? = null
 
     @VisibleForTesting

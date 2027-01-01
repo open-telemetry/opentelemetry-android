@@ -67,6 +67,9 @@ class NetworkChangeInstrumentationTest {
     fun setUp() {
         otelTesting = OpenTelemetryRule.create()
         MockKAnnotations.init(this, relaxUnitFun = true)
+        every { appLifecycle.registerListener(any()) } answers {
+            firstArg<ApplicationStateListener>().onApplicationForegrounded()
+        }
     }
 
     @After
