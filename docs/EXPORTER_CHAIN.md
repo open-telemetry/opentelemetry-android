@@ -140,7 +140,12 @@ If `flush()` or `shutdown()` is invoked before delegates are attached, the `Dele
 
 * Buffer Overflow: If more than 5,000 signals of a type are produced before delegate attachment, newer signals beyond capacity are dropped (a warning is logged). Consider reducing startup emission volume or initializing earlier if this occurs.
 * Disk Layer: If disk initialization fails, the SDK logs an error and proceeds WITHOUT disk buffering (the chain reverts to memory buffer -> original exporter). The scheduled disk reader is disabled in this case.
-* From-Disk Export Failures: Batches that fail to export remain on disk (subject to age / size pruning rules governed by `DiskBufferingConfig`).
+* From-Disk Export Failures: Each signal retries its failed batch on the next pass before reading more batches.
+  If the wait times out, the reader checks the original result on later passes. It waits for completion
+  before retrying a failure or moving past a success. Other signals can still be exported.
+  Disk age and size limits still apply. The reader can retain one pending batch per signal in memory
+  after its file is evicted, up to the maximum read window (maximum read age minus minimum read age)
+  from the first read. A process restart before a successful export is removed from disk can cause duplicate delivery.
 * To-Disk Export Failures: If disk buffering is enabled and initialized but a batch cannot be written (e.g., I/O error or size constraint), that batch is immediately forwarded to the underlying exporter (skipping disk for that batch) to avoid data loss. Subsequent batches continue attempting disk writes.
 
 ## Configuration References
