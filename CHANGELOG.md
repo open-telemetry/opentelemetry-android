@@ -10,6 +10,8 @@
 
 ### 🛠️ Bug fixes
 
+- Disk buffering retries failed batches before exporting later batches of the same signal.
+  ([#2426](https://github.com/open-telemetry/opentelemetry-android/issues/2426))
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
