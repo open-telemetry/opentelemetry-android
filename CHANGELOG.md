@@ -10,6 +10,8 @@
 
 ### 🛠️ Bug fixes
 
+- Suppress `network.change` events before the first activity starts, while continuing to update
+  network attributes on spans and logs.
 - Invalid HTTP collector URLs and conflicting TLS options are rejected during initialization instead
   of failing later during background exporter setup.
 - Restarting the SDK no longer lets callbacks from the previous SDK overwrite the saved native
