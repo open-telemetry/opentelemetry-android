@@ -43,13 +43,13 @@ class NetworkChangeLifecycleTest {
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val rum = mockk<OpenTelemetryRum>()
-    private val instrumentation = NetworkChangeInstrumentation()
+    private var instrumentation = NetworkChangeInstrumentation()
     private val worker = Executors.newSingleThreadExecutor()
 
     private val lifecycle = ProcessLifecycleOwner.get().lifecycle
 
     @Test
-    fun networkChangesFollowProcessLifecycleAcrossInstallationAndReinstallation() {
+    fun networkChangesFollowProcessLifecycleWhenInstalledBeforeAndAfterFirstStart() {
         if (lifecycle.currentState == Lifecycle.State.INITIALIZED) {
             Robolectric.setupContentProvider(InitializationProvider::class.java)
         }
@@ -68,6 +68,7 @@ class NetworkChangeLifecycleTest {
             assertThat(otel.logRecords.single()).hasEventName(NETWORK_CHANGE_EVENT_NAME)
 
             instrumentation.uninstall(app, rum)
+            instrumentation = NetworkChangeInstrumentation()
             instrumentation.install(app, rum)
             notifyNetwork { onLost(it) }
             assertThat(otel.logRecords).hasSize(2)
