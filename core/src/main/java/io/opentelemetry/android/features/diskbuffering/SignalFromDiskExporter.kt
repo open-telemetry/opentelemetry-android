@@ -25,7 +25,7 @@ class SignalFromDiskExporter
         logExporter: LogRecordExporter?,
         metricStorage: SignalStorage.Metric?,
         metricExporter: MetricExporter?,
-        private val exportTimeoutInMillis: Long = TimeUnit.SECONDS.toMillis(5),
+        private val exportTimeoutInMillis: Long = DEFAULT_EXPORT_TIMEOUT_MILLIS,
         private val maxPendingAgeMillis: Long,
     ) {
         @JvmOverloads
@@ -36,7 +36,7 @@ class SignalFromDiskExporter
             logExporter: LogRecordExporter?,
             metricStorage: SignalStorage.Metric?,
             metricExporter: MetricExporter?,
-            exportTimeoutInMillis: Long = TimeUnit.SECONDS.toMillis(5),
+            exportTimeoutInMillis: Long = DEFAULT_EXPORT_TIMEOUT_MILLIS,
         ) : this(spanStorage, spanExporter, logStorage, logExporter, metricStorage, metricExporter, exportTimeoutInMillis, Long.MAX_VALUE)
 
         private val spanReader =
@@ -111,7 +111,7 @@ class SignalFromDiskExporter
                     pending = null
                     return false
                 }
-                // A timed out attempt may still complete. Only retry a known failure.
+                // A timeout only ends the wait. The exporter may still be retrying this batch.
                 return batch.attempt == null && send(batch)
             }
 
@@ -143,6 +143,7 @@ class SignalFromDiskExporter
         }
 
         companion object {
+            private val DEFAULT_EXPORT_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(5)
             private var instance: SignalFromDiskExporter? = null
 
             @JvmStatic
